@@ -1,0 +1,32 @@
+schema_version: 1
+id: 006-multi-commit-rebase
+name: Multi-commit rebase
+description: 'Multi-commit rebase: preserve upstream and feature behavior using native
+  Git integration.'
+difficulty: 4
+language: python
+tags:
+- synthetic
+- semantic-resolution
+repository:
+  type: generated
+  setup: setup.sh
+  network: false
+operations:
+- id: rebase
+  type: rebase
+  checkout: feature
+  target: main
+expectations:
+  conflict_expected: true
+  clean_worktree: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  reference: evaluation/reference.sh
+  negative_controls:
+  - ours
+  - theirs
+timeouts:
+  resolution: 300
+  evaluation: 60
+  preparation: 60

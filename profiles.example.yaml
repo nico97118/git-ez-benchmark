@@ -1,0 +1,28 @@
+# Copy to ignored profiles.local.yaml. Executables must be Linux binaries.
+profiles:
+  - name: local-qwen
+    executable: /absolute/path/to/git-ez-linux-arm64
+    provider: ollama
+    model: qwen3:8b
+    endpoint: http://host.docker.internal:11434/api/chat
+    settings:
+      allowInsecureHttp: true
+      modelContextTokens: 32768
+      modelMaxOutputTokens: 4096
+      requestOptions:
+        options:
+          num_ctx: 32768
+          temperature: 0
+          seed: 42
+    timeout: 300
+  - name: remote-model-a
+    executable: /absolute/path/to/git-ez-linux-arm64
+    provider: openai
+    model: REPLACE_WITH_EXACT_OPENROUTER_MODEL_ID
+    endpoint: https://openrouter.ai/api/v1/chat/completions
+    credential_env: OPENROUTER_API_KEY
+    settings:
+      requestOptions:
+        max_completion_tokens: null
+        max_tokens: 4096
+    timeout: 300

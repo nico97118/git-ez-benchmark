@@ -1,0 +1,36 @@
+schema_version: 1
+id: 001-clean-integration
+name: Clean integration
+description: 'Clean integration: preserve upstream and feature behavior using native
+  Git integration.'
+difficulty: 1
+language: python
+tags:
+- synthetic
+- control
+repository:
+  type: generated
+  setup: setup.sh
+  network: false
+operations:
+- id: merge
+  type: merge
+  checkout: feature
+  target: main
+- id: rebase
+  type: rebase
+  checkout: feature
+  target: main
+expectations:
+  conflict_expected: false
+  clean_worktree: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  reference: evaluation/reference.sh
+  negative_controls:
+  - id: discard-feature
+    script: evaluation/discard-feature.sh
+timeouts:
+  resolution: 300
+  evaluation: 60
+  preparation: 60

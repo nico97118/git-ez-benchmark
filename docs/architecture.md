@@ -1,0 +1,84 @@
+# Architecture and isolation
+
+`scenarios.py` validates YAML against JSON Schema and discovers self-contained
+directories. `workspace.py` creates new native repositories, controls Git identity,
+locale, timestamps and configuration, and implements guarded manual reset.
+`execution.py` invokes a selected executable through Docker and persists evidence.
+`evaluation.py` owns operation-specific Git checks and the hidden-script contract.
+`qualification.py` exercises deterministic references and negative controls.
+`campaign.py` expands a sequential matrix; `reporting.py` accounts for all outcomes.
+The CLI assembles these modules without a provider client or plugin framework.
+
+Resolution lifecycle:
+
+1. Allocate a unique output and workspace; execute a trusted setup or import a bundle.
+2. Check clean initial state and capture branch heads, HEAD, status and unfinished state.
+3. Inspect the selected image, verify executable architecture and record its SHA-256/version.
+4. Apply native `ez.*` public settings; supply only the selected credential by environment.
+5. Run `/opt/git-ez merge TARGET` or `/opt/git-ez rebase TARGET`, optionally with visible `--check` argv.
+6. Enforce timeout, force container cleanup, capture final Git state/diff and journals.
+7. Preserve the native repository, including failed integration state.
+8. Create a new offline evaluation container over a disposable copy, with hidden files read-only.
+
+Only the prepared repository is writable in resolution. The selected executable
+is mounted read-only at `/opt/git-ez`. There is no benchmark-root, scenario,
+reference, home-directory, results, other-workspace or Docker-socket mount.
+Evaluation receives a copied repository and `/evaluation` read-only, and never
+receives a profile, credential, executable or network access. Even post-resolution
+Git inspection runs in a container, avoiding model-created Git configuration on
+the host. Containers use the host UID/GID, a read-only root, writable bounded
+`/tmp`, no capabilities, no privilege escalation, init, CPU/memory/PID limits and
+no privileged mode. Timeouts remove the container as well as the Docker client.
+Resource overrides belong in scenario `environment` (cpus, memory, pids).
+
+Scenario generation scripts and reference/invalid-resolution qualification scripts
+are **trusted maintainer code**, run locally with an allowlisted environment and
+bounded process lifetime. Review them before running third-party scenarios.
+Preparation has no automatic downloads; network-declared preparation is rejected.
+Network absence for these trusted host scripts is a convention, not an OS-enforced
+restriction. Use bundles for self-contained imported histories. Host Git settings
+and hooks are excluded; initial rerere defaults to false. Imported bundles are
+trusted inputs too and must be reviewed for hidden material in all objects.
+
+`prepare` explicitly prints NON-ISOLATED and never creates a controlled result.
+Reset deletes/recreates the managed manual directory; it never repairs the old
+repo with Git commands. Existing automated results are not reset or overwritten.
+Workspace deletion requires an immediate child of `workspaces`, a matching marker,
+and a non-symlink path. Portable `core.checkStat=minimal` / `core.trustctime=false`
+settings and a fresh container-side index refresh avoid host/Linux stat-cache
+differences on Docker Desktop bind mounts. These apply only to newly prepared
+repositories, never as a repair of a previous execution. Symlinks escaping prepared repositories and object
+alternates are rejected. Every campaign execution prepares independently.
+
+Security limits:
+
+- Docker does not guarantee safety against kernel/container escapes. Use a
+  dedicated machine for adversarial workloads. No host disk quota is enforced;
+  repositories and captured logs can consume host storage/memory.
+- Resolution networking defaults to bridge to reach providers. Docker bridge is
+  not an outbound-domain allowlist and may reach LAN/host services. Host and
+  shared-container networking profiles are rejected. Use a controlled named
+  network/firewall for stronger provider-only egress. `network: none` is useful
+  for fixtures. The Docker daemon remains trusted.
+- Read-only test mounts prevent edits, but evaluated code can read hidden tests
+  while running. They are mounted only after resolution and never returned as
+  feedback to the model. Evaluation scripts isolate each behavioral check but
+  run in the same container/user as generated code; this is not tamper-proof
+  grading of deliberately hostile programs.
+- Exact runtime credentials, common authorization strings and credential-like
+  dictionary fields are redacted from logs/reports and copied journals. An exact
+  credential scan includes all decompressed Git objects; contaminated repository
+  artifacts are withheld rather than corrupting Git history. Encoded/transformed
+  secrets cannot be guaranteed detectable. Inspect artifacts before sharing.
+- Public benchmark contamination is separate from local hidden-file isolation;
+  publishing scenarios does not prove their absence from training corpora.
+
+Reproducibility: deterministic histories, executable hashes, image IDs/digests,
+Git/container versions, scenario/evaluation fingerprints and effective profiles
+are recorded. Model server builds, hosted-model changes, machine load and remote
+provider internals are not controlled. Temperature zero is not a determinism
+promise. Base image manifest and Git/build-essential versions are pinned;
+transitive apt dependencies still follow Debian repositories. Retain the built
+image by digest for strict future comparisons; rebuilding may differ or fail
+when pinned apt versions disappear. Additional toolchains require an explicit
+scenario image. Both resolution/evaluation image identities are recorded.
