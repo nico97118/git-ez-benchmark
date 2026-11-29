@@ -7,7 +7,7 @@ Scenario/test bytes, schemas, images and limits are additionally fingerprinted.
 from pathlib import Path
 from .common import fingerprint
 
-EXECUTION_VERSION = 1
+EXECUTION_VERSION = 2
 EVALUATION_VERSION = 1
 
 

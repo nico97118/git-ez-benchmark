@@ -6,7 +6,7 @@ from pathlib import Path
 import jsonschema
 from .common import dump, fingerprint, identifier, inside, now, read, redact
 from .execution import DEFAULT_IMAGE, Docker, inspect_repository
-from .storage import evaluation_revision
+from .contracts import evaluation_revision
 from .outcomes import classify, evaluation_status, recorded_execution
 
 

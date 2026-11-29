@@ -36,7 +36,8 @@ def expand(root, definition, profiles, max_executions=None):
 
 
 def execute(root, definition, profiles, matrix):
-    from .storage import preflight, allocate_campaign
+    from .storage import allocate_campaign
+    from .preparation import preflight
     active = {name: profiles[name] for name in definition['profiles']}
     context = preflight(root, active, definition.get('execution', {}).get('timeout'))
     output, record = allocate_campaign(context, definition, active, matrix)

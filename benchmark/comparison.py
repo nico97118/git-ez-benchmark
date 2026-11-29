@@ -66,7 +66,7 @@ def group_report(root, value):
         campaign = read(path / 'campaign.json')
         if campaign.get('group_id') != identity['id'] or campaign.get('corpus_id') != corpus['id']:
             raise ValueError('Campaign group identity mismatch')
-        eligible = validate_matrix(campaign, cases)
+        eligible = validate_matrix(campaign, cases) and corpus.get('scope') != 'individual'
         inputs.append({'campaign': path.name, 'manifest_fingerprint': digest(campaign)})
         if not eligible:
             excluded.append({'campaign': path.name, 'reason': 'Voluntarily partial/debug campaign', 'planned': len(campaign['matrix'])})

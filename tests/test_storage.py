@@ -8,7 +8,8 @@ from pathlib import Path
 from unittest.mock import patch
 from benchmark.common import dump, fingerprint, read
 from benchmark.scenarios import discover
-from benchmark.storage import (preflight, allocate_campaign, register, locate, limits,
+from benchmark.preparation import preflight
+from benchmark.storage import (allocate_campaign, register, locate, limits,
                                digest, configuration, linked_run)
 from benchmark.reporting import report
 
@@ -94,7 +95,7 @@ class StorageTests(StorageFixture, unittest.TestCase):
 
     def test_execution_semantics_change_creates_a_new_reference(self):
         original = self.context()
-        with patch('benchmark.contracts.EXECUTION_VERSION', 2):
+        with patch('benchmark.contracts.EXECUTION_VERSION', 999):
             revised = self.context()
         self.assertNotEqual(original['group'].parent, revised['group'].parent)
         with patch('benchmark.contracts.EVALUATION_VERSION', 2):
@@ -206,3 +207,25 @@ class StorageTests(StorageFixture, unittest.TestCase):
             self.assertTrue((self.root / 'results/qualification-proof/qualification.json').exists())
             orphan_path = locate(self.root, 'run-orphan')
             self.assertFalse(read(orphan_path.parent.parent / 'campaign.json')['comparative'])
+
+
+class IndividualPreparationTests(StorageFixture, unittest.TestCase):
+    def test_single_run_preflight_does_not_inspect_or_prepare_unrelated_cases(self):
+        from benchmark.scenarios import scenario
+        from benchmark.workspace import prepare
+        from benchmark.preparation import preflight
+        directory, data = scenario(self.root, '001')
+        # An unrelated scenario cannot block lookup or preparation of this case.
+        (self.root / 'scenarios/002-textual-modification/scenario.yaml').write_text('invalid: true')
+        self.assertEqual(scenario(self.root, '001')[1]['id'], data['id'])
+        image = {'id': 'sha256:' + '1'*64, 'architecture': 'arm64', 'os': 'linux'}
+        response = {'exit_code': 0, 'timeout': False, 'stdout': 'fixture', 'stderr': ''}
+        with patch('benchmark.execution.Docker.inspect', return_value=image), \
+             patch('benchmark.execution.Docker.run', return_value=response), \
+             patch('benchmark.workspace.prepare', wraps=prepare) as prepared:
+            context = preflight(self.root, self.profiles, selected=(directory, data, data['operations'][0]))
+        self.assertEqual(prepared.call_count, 1)
+        self.assertEqual(context['corpus']['scope'], 'individual')
+        self.assertEqual(len(context['corpus']['cases']), 1)
+        path, campaign = allocate_campaign(context, {'name': 'debug'}, self.profiles, [])
+        self.assertFalse(campaign['comparative'])

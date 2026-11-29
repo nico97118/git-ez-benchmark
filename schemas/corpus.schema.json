@@ -198,6 +198,12 @@
     "execution_contract": {
       "type": "integer",
       "minimum": 1
+    },
+    "scope": {
+      "enum": [
+        "full",
+        "individual"
+      ]
     }
   },
   "required": [

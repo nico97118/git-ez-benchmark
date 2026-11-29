@@ -160,7 +160,7 @@ def _run(root, directory, data, op, profile, campaign=None, timeout=None, output
                 'benchmark_fingerprint': fingerprint(Path(__file__).parent),
                 'initial': {}, 'environment': {}, 'executable': {}}
     if reference:
-        from .storage import evaluation_revision
+        from .contracts import evaluation_revision
         metadata['reference'] = reference
         metadata['evaluation_revision'] = evaluation_revision(root)
     credential_name = profile.get('credential_env')
@@ -284,10 +284,11 @@ def _run(root, directory, data, op, profile, campaign=None, timeout=None, output
 
 def run(root, directory, data, op, profile, campaign=None, timeout=None, *, context=None, output_parent=None, run_id=None):
     """A single run is a one-case (non-comparative) campaign, using the same storage."""
-    from .storage import preflight, allocate_campaign
+    from .storage import allocate_campaign
+    from .preparation import preflight
     if context is None:
         try:
-            context = preflight(root, {profile['name']: profile}, timeout, (directory, data))
+            context = preflight(root, {profile['name']: profile}, timeout, selected=(directory, data, op))
         except Exception as error:
             # No resolution was invoked; preserve an explicit unclassified infrastructure result.
             output = Path(root) / 'results/unclassified' / identifier('run')

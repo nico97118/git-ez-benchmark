@@ -15,9 +15,9 @@ def load(root, path, kind):
     return data
 
 
-def discover(root):
+def discover(root, *, manifests=None):
     result = []
-    for manifest in sorted((Path(root) / 'scenarios').glob('*/scenario.yaml')):
+    for manifest in sorted(manifests if manifests is not None else (Path(root) / 'scenarios').glob('*/scenario.yaml')):
         data = load(root, manifest, 'scenario')
         if data['id'] != manifest.parent.name:
             raise ValueError(f'Scenario ID must match directory: {manifest}')
@@ -43,10 +43,11 @@ def discover(root):
 
 
 def scenario(root, name):
-    matches = [(p, s) for p, s in discover(root) if s['id'] == name or s['id'].split('-')[0] == name]
-    if len(matches) != 1:
+    paths = [p for p in (Path(root) / 'scenarios').glob('*/scenario.yaml')
+             if p.parent.name == name or p.parent.name.split('-')[0] == name]
+    if len(paths) != 1:
         raise ValueError(f'Unknown or ambiguous scenario: {name}')
-    return matches[0]
+    return discover(root, manifests=paths)[0]
 
 
 def operation(data, name):
