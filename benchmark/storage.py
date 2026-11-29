@@ -1,16 +1,10 @@
 """Content-addressed benchmark groups and bounded, symlink-safe result lookup."""
-import hashlib
-import json
 import re
 import jsonschema
 from pathlib import Path
-from .common import dump, identifier, inside, read, redact
+from .common import digest, dump, identifier, inside, read, redact
 
 COMMON_SETTINGS = ('agentMaxTurns', 'agentMaxToolCalls')
-
-
-def digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()).hexdigest()
 
 
 def configuration(profile):

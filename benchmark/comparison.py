@@ -2,52 +2,10 @@
 from collections import defaultdict
 from pathlib import Path
 from .common import dump, read, redact
-from .storage import (configuration, digest, group_of, limits, linked_run, locate,
-                      safe_path, validate)
+from .storage import configuration, digest, linked_run, safe_path, validate
 from .reporting import aggregate, run_record
-from .compatibility import reference_errors
+from .compatibility import load_group, validate_matrix, reference_errors
 from . import metrics
-
-
-def load_group(root, value):
-    path = locate(root, value)
-    group = group_of(path)
-    if group is None:
-        raise ValueError('Select a corpus/git-ez group (legacy results must be migrated first)')
-    group = safe_path(root, group)
-    identity = read(group / 'group.json')
-    corpus = read(group.parent / 'corpus.json')
-    validate(root, 'group', identity)
-    validate(root, 'corpus', corpus)
-    payload = {k: v for k, v in corpus.items() if k != 'id'}
-    if digest(payload) != corpus['id'] or identity['corpus_id'] != corpus['id'] or identity['id'] != group.name:
-        raise ValueError('Group or corpus manifest has been modified')
-    return group, identity, corpus
-
-
-def validate_matrix(campaign, cases):
-    seen = set()
-    profiles = set(campaign['profiles'])
-    counts = defaultdict(int)
-    for row in campaign['matrix']:
-        key = (row['scenario'], row['operation'])
-        if key not in cases or row['profile'] not in profiles:
-            raise ValueError('Campaign matrix references an unknown case/profile')
-        repetition = row['repetition']
-        if not isinstance(repetition, int) or isinstance(repetition, bool) or repetition < 1:
-            raise ValueError('Invalid repetition slot')
-        slot = (*key, row['profile'], repetition)
-        if slot in seen:
-            raise ValueError('Duplicate planned execution slot')
-        seen.add(slot); counts[(*key, row['profile'])] += 1
-        for field in ('scenario_fingerprint', 'evaluation_fingerprint'):
-            if field in row and row[field] != cases[key][field]:
-                raise ValueError('Campaign matrix references a different corpus revision')
-    repetitions = campaign['definition'].get('repetitions', 1)
-    complete = all(counts[(*key, name)] == repetitions for key in cases for name in profiles)
-    if campaign.get('comparative') and not complete:
-        raise ValueError('Comparative campaign does not plan the complete corpus for each profile')
-    return complete and campaign.get('comparative', False)
 
 
 def group_report(root, value):
@@ -107,7 +65,6 @@ def group_report(root, value):
             # Compare only identity fields; display attributes are excluded by this helper.
             if diagnostics:
                 record['status'] = 'INFRASTRUCTURE_ERROR'
-                record['evaluation'] = None
             observations[cid].append((row, record))
             checks = (record.get('evaluation') or {}).get('checks', [])
             runs.append({'id': record['id'], 'campaign': path.name, 'configuration_id': cid,

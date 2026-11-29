@@ -88,3 +88,21 @@ class ComparisonTests(StorageFixture, unittest.TestCase):
         invalid['runs'][0]['status'] = 'PROBABLY_FINE'
         with self.assertRaises(jsonschema.ValidationError):
             validate(self.root, 'comparison', invalid)
+
+    def test_campaign_comparison_checks_each_run_against_the_group(self):
+        from benchmark.reporting import compare
+        context = self.context()
+        first = self.campaign(context, campaign_id='first')
+        second = self.campaign(context, campaign_id='second')
+        # Identical drift on both sides is still a violation of the common reference.
+        for campaign in (first, second):
+            run = linked_run(self.root, campaign, read(campaign / 'campaign.json')['runs'][0])
+            metadata = read(run / 'metadata.json')
+            metadata['executable']['sha256'] = 'e' * 64
+            dump(run / 'metadata.json', metadata)
+        result = compare(self.root, first, second)
+        self.assertFalse(result['compatible'])
+        pair = result['matched_pairs'][0]
+        self.assertIn('executable differs from corpus', pair['differences'])
+        self.assertEqual(pair['left']['outcomes']['INFRASTRUCTURE_ERROR'], 1)
+        self.assertEqual(pair['right']['outcomes']['INFRASTRUCTURE_ERROR'], 1)

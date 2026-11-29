@@ -1,9 +1,11 @@
 """Outcome invariants independent of Docker and provider implementations."""
+import copy
 import unittest
 from unittest.mock import patch
 from test_storage import StorageFixture
 from benchmark.common import dump, read
 from benchmark.storage import linked_run
+from benchmark.scenarios import discover
 from benchmark.outcomes import classify, execution_status, evaluation_status
 from benchmark.reporting import report
 from benchmark.comparison import group_report
@@ -47,7 +49,7 @@ class PersistedOutcomeTests(StorageFixture,unittest.TestCase):
         campaign = self.campaign(context)
         run = linked_run(self.root, campaign, read(campaign / 'campaign.json')['runs'][0])
         metadata = read(run / 'metadata.json')
-        directory, data = next((p, d) for p, d in __import__('benchmark.scenarios', fromlist=['discover']).discover(self.root)
+        directory, data = next((p, d) for p, d in discover(self.root)
                                if d['id'] == metadata['scenario']['id'])
         original = (run / 'metadata.json').read_bytes()
         old_evaluation = (run / 'evaluations/evaluation-1/evaluation.json').read_bytes()
@@ -81,7 +83,6 @@ class PersistedOutcomeTests(StorageFixture,unittest.TestCase):
         self.assertTrue(compare(self.root, first, second)['compatible'])
         self.assertTrue(all(r['status'] == 'SUCCESS' for r in group_report(self.root, context['group'])['runs']))
         a = report(self.root, linked_run(self.root, first, read(first / 'campaign.json')['runs'][0]))['run']
-        import copy
         b = copy.deepcopy(a)
         b['profile']['settings']['temperature'] = 0.9
         self.assertEqual(compatibility(a, b), [])

@@ -11,6 +11,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()).hexdigest()
+
+
 def now():
     return datetime.now(timezone.utc).isoformat()
 

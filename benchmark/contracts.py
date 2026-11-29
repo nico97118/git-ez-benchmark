@@ -5,14 +5,13 @@ semantics change; bump EVALUATION_VERSION when check interpretation changes.
 Scenario/test bytes, schemas, images and limits are additionally fingerprinted.
 """
 from pathlib import Path
-from .common import fingerprint
+from .common import digest, fingerprint
 
 EXECUTION_VERSION = 2
 EVALUATION_VERSION = 1
 
 
 def evaluation_revision(root):
-    from .storage import digest
     return digest({'version': EVALUATION_VERSION,
                    'schema': fingerprint(Path(root) / 'schemas/evaluation.schema.json')})
 
