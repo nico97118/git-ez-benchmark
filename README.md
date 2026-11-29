@@ -1,81 +1,123 @@
 # git-ez-benchmark
 
-A standalone functional benchmark for the **Go implementation of git-ez**.
-Python prepares native Git conflicts, Docker runs a selected Linux executable,
-and independent hidden tests evaluate a disposable copy. No git-ez packages,
-LLM client, database, service or LLM scoring are used.
+A functional benchmark for the [Go implementation of git-ez](https://github.com/nico97118/git-ez-go).
+It measures whether native Git merges and rebases preserve the behavior intended
+by both branches, using independent tests rather than LLM grading or a source-code match.
 
-Requires Python 3.11+, Git 2.38+, and Docker Engine/Desktop (Linux or macOS,
-including Apple Silicon). Scenario preparation runs trusted local setup scripts;
-resolution and evaluation run in separate containers.
+The corpus contains **17 self-contained synthetic scenarios, 33 merge/rebase cases,
+and 11 language/template classifications**. It covers clean integrations, overlapping
+edits, renames, API migrations and successive rebase conflicts. This is a small
+experimental test bench for git-ez, not a general model leaderboard.
+
+## How it works
+
+```mermaid
+flowchart TD
+    P["Trusted local preparation<br/>Fresh, reproducible Git history"]
+    subgraph R["Resolution container"]
+        G["git-ez + selected model<br/>Prepared repository writable<br/>No hidden tests or reference solutions"]
+    end
+    M["Model provider"]
+    S["Preserved result repository<br/>including failed integration state"]
+    H["Hidden behavioral tests"]
+    subgraph E["Separate evaluation container"]
+        T["Git + validity + functional checks<br/>Disposable repository copy<br/>No network or provider credentials"]
+    end
+    O["Retained evidence<br/>JSON + HTML reports"]
+    P --> G
+    G <-->|"Provider access"| M
+    G --> S
+    S -->|"Copy after resolution"| T
+    H -->|"Read-only mount"| T
+    T --> O
+    S --> O
+```
+
+Hidden tests are mounted only during evaluation; their results never feed back
+into model resolution. Reference solutions are reserved for qualification.
+Setup scripts run on the host as trusted code; Docker isolation applies to
+resolution and evaluation. See [architecture and isolation limits](docs/architecture.md).
+
+Before measuring a model, **qualify the tests**: a correct reference must pass,
+while declared incorrect resolutions must fail functional checks. Qualification
+calls neither git-ez nor a model. See [the test methodology](docs/methodology.md)
+for success criteria, denominators and how to present results.
+
+```mermaid
+flowchart TD
+    C["Fresh scenario repositories"]
+    C --> R["Known-correct reference integration"]
+    C --> N["Declared incorrect integrations<br/>Native sides or targeted mistakes"]
+    R --> A["All mandatory checks must pass"]
+    N --> B["Mandatory functional checks must detect each mistake"]
+    A --> Q["Scenario qualified for model runs"]
+    B --> Q
+```
+
+## Get started without a model
+
+Requires Python 3.11+, Git 2.38+ and Docker Engine/Desktop on Linux or macOS.
+Run from a source checkout; keep the checkout to use its scenarios and schemas.
 
 ```sh
 scripts/bootstrap.sh
-scripts/build-image.sh
-scripts/build-image.sh --polyglot      # additional web/JVM/Go/PHP/C# toolchains
-cp profiles.example.yaml profiles.local.yaml
-# Edit executable paths and model settings in the ignored local profile file.
 ./bench list
-./bench qualify --all                 # offline, no model calls
+./bench show 004
+scripts/build-image.sh
+scripts/build-image.sh --polyglot  # required for scenarios 011–017
+./bench qualify --all
+```
+
+Image construction needs network access. Qualification uses local fixtures and
+installed toolchains, with no provider credentials or package downloads.
+See [installation and troubleshooting](docs/installation.md).
+
+## Run and compare models
+
+Provide a Linux git-ez binary matching Docker's architecture; a native macOS
+binary cannot run in the container. Nothing downloads or replaces it automatically.
+
+```sh
+cp profiles.example.yaml profiles.local.yaml
+# Edit executable paths, exact model IDs and settings in this ignored local file.
 ./bench campaign campaigns/example.yaml --dry-run
-# The following commands explicitly invoke the selected model:
+# The next two commands invoke your configured model and may incur charges:
 ./bench run 004 --operation rebase --profile local-qwen
 ./bench campaign campaigns/example.yaml
 ./bench groups
-./bench report CORPUS_PATH/GIT_EZ_GROUP # offline JSON + HTML comparison
-./bench report RUN_ID --json
-./bench evaluate RUN_ID               # offline re-evaluation, no model calls
+./bench report CORPUS_PATH/GIT_EZ_GROUP
 ```
 
-Build or download a compatible **Linux** git-ez binary once; a native macOS
-binary cannot run inside Docker. Nothing automatically builds or replaces it.
-See [installation and profiles](docs/installation.md).
+The example campaign plans **99 executions per profile** (33 cases × 3 repetitions).
+The dry run requires no executable or model connection. `groups` prints paths to
+use with `report`, which writes `report.json` and `report.html` offline. Comparisons
+keep model configurations distinct and require the same corpus, environment and
+exact git-ez binary. Generated data stays under ignored `results/`.
 
-```sh
-./bench show 004
-./bench list --difficulty 2 --language python
-./bench prepare 004 --operation rebase # explicitly non-isolated debugging
-./bench reset 004 --operation rebase   # deletes/recreates only its managed workspace
-./bench report CAMPAIGN_ID --group-by model
-./bench compare CAMPAIGN_A CAMPAIGN_B
-```
+## Documentation
 
-Results are grouped under ignored `results/corpus-*/git-ez-*/campaigns/` by
-corpus reference and exact git-ez version/binary. Each campaign retains its plan
-and native repositories. The group report compares every eligible model and
-configuration, including different models accessed through OpenRouter. Missing
-executions and all failure categories stay visible. Evaluation and audit records
-remain append-only. No automatic retry or publication occurs.
-
+- [Methodology and publishing benchmark results](docs/methodology.md)
+- [Installation and model profiles](docs/installation.md)
+- [Corpus and covered conflict patterns](docs/corpus.md)
+- [Adding or changing a scenario](docs/scenarios.md)
+- [Comparisons and HTML reports](docs/comparisons.md)
+- [Run records, outcomes and re-evaluation](docs/results.md)
 - [Architecture and isolation](docs/architecture.md)
-- [Installation, provider profiles and troubleshooting](docs/installation.md)
-- [Scenario corpus: languages, difficulty and conflict patterns](docs/corpus.md)
-- [Adding and qualifying scenarios](docs/scenarios.md)
-- [Model comparisons, grouped storage and legacy migration](docs/comparisons.md)
-- [Campaigns and result details](docs/results.md)
-- [Audit metrics, coverage and historical reimport](docs/audit-observability.md)
-- [First real model smoke campaign](docs/first-audit-campaign.md)
-- [Grouped storage and comparison implementation report](docs/storage-comparison-report.md)
-- [Audit integration report](docs/audit-integration-report.md)
-- [Initial implementation report](docs/implementation-report.md)
+- [Contributing and infrastructure tests](CONTRIBUTING.md)
+- [Documentation index](docs/README.md), including audit contracts and development evidence
 
-Infrastructure tests require no real credentials or model server:
+## Limits and license
 
-```sh
-.venv/bin/python -m unittest discover -s tests -v
-BENCH_DOCKER_TESTS=1 .venv/bin/python -m unittest discover -s tests -v
-# With the optional image built, also verify its resolution isolation:
-BENCH_DOCKER_TESTS=1 BENCH_POLYGLOT_TESTS=1 .venv/bin/python -m unittest discover -s tests -v
-```
+These are small synthetic projects, with few samples per language and no claim
+of statistical representativeness. Public fixtures may appear in training data.
+Model services and image rebuilds can change; record exact execution identities.
+Docker provides practical isolation, not protection against every hostile program.
+Setup and qualification scripts are trusted local code. Review third-party scenarios.
 
-Docker is a practical local isolation boundary, not absolute protection against
-adversarial code. Public scenarios can appear in model training data. The public git-ez audit v1 supplies structured failure attribution, invocation
-counters and field-specific token coverage when an audit exists. Costs and exact
-HTTP request/provider-retry counts remain unavailable; missing audits stay
-unavailable rather than becoming zeros.
-See the guides for security and reproducibility limits.
+Audit token usage is reported with its coverage when available; missing values
+remain unavailable. Provider costs and exact HTTP request/retry counts are not
+measured. Inspect generated artifacts before sharing them.
 
-GPL-3.0-only; see [LICENSE](LICENSE). Dependencies: PyYAML (MIT) for safe YAML
-loading and jsonschema (MIT) for the public versioned validation contracts; other
-orchestration uses Python's standard library. Exact resolved versions are in
-`requirements.lock`. Container tools retain their upstream licenses.
+[GPL-3.0-only](LICENSE). Python dependencies and container toolchains retain their
+upstream licenses. This repository benchmarks git-ez as an external executable;
+it does not include the executable or a model client.

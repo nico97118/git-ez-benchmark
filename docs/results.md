@@ -67,8 +67,9 @@ using the latest evaluation, while metadata retains the resolution-phase state.
 ./bench report CAMPAIGN_ID --json
 ./bench report CAMPAIGN_ID --group-by operation
 ./bench compare CAMPAIGN_A CAMPAIGN_B
-# Manual inspection; avoid enabling model-written hooks/config in host tools:
-git -c core.fsmonitor=false -c core.hooksPath=/dev/null -C results/RUN_ID/repository status
+# Manual inspection: use the run directory printed by the report.
+# Avoid enabling model-written hooks/config in host tools.
+git -c core.fsmonitor=false -c core.hooksPath=/dev/null -C RUN_DIRECTORY/repository status
 ```
 
 Statuses: SUCCESS requires native command success plus every mandatory Git,

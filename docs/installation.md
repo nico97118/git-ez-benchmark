@@ -1,5 +1,9 @@
 # Installation and execution profiles
 
+Use a source checkout; run the commands below from its root. The CLI needs the
+checkout's schemas, scenarios and scripts, so installing only the Python package
+is not a supported distribution method.
+
 Install Python 3.11+, Git 2.38+ and Docker Engine/Desktop. On macOS enable Docker
 Desktop's Linux VM and share the checkout and executable locations. On Linux,
 use a daemon accessible to your account; scripts do not invoke sudo. Run:
