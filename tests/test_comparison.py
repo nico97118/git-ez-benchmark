@@ -72,3 +72,19 @@ class ComparisonTests(StorageFixture, unittest.TestCase):
         document=group_report(self.root,context['group'])
         self.assertEqual(document['runs'][0]['status'],'INFRASTRUCTURE_ERROR')
         self.assertTrue(document['runs'][0]['diagnostics'])
+
+    def test_report_schema_rejects_malformed_nested_records(self):
+        import jsonschema
+        from benchmark.storage import validate
+        context = self.context()
+        self.campaign(context)
+        document = group_report(self.root, context['group'])
+        validate(self.root, 'comparison', document)
+        invalid = copy.deepcopy(document)
+        invalid['configurations'][0]['summary']['planned'] = -1
+        with self.assertRaises(jsonschema.ValidationError):
+            validate(self.root, 'comparison', invalid)
+        invalid = copy.deepcopy(document)
+        invalid['runs'][0]['status'] = 'PROBABLY_FINE'
+        with self.assertRaises(jsonschema.ValidationError):
+            validate(self.root, 'comparison', invalid)

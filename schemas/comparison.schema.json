@@ -37,26 +37,115 @@
     "configurations": {
       "type": "array",
       "items": {
-        "type": "object"
+        "$ref": "#/$defs/configuration"
       }
     },
     "cases": {
       "type": "array",
       "items": {
-        "type": "object"
+        "$ref": "#/$defs/case"
       }
     },
     "campaigns": {
-      "type": "array"
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "planned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "planned",
+          "path"
+        ],
+        "additionalProperties": false
+      }
     },
     "excluded_campaigns": {
-      "type": "array"
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "campaign": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "planned": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "campaign",
+          "reason",
+          "planned"
+        ],
+        "additionalProperties": false
+      }
     },
     "runs": {
-      "type": "array"
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/run"
+      }
     },
     "inputs": {
-      "type": "array"
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "campaign": {
+                "type": "string",
+                "minLength": 1
+              },
+              "manifest_fingerprint": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "campaign",
+              "manifest_fingerprint"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "run": {
+                "type": "string",
+                "minLength": 1
+              },
+              "record_fingerprint": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "run",
+              "record_fingerprint"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
     },
     "model_count": {
       "type": "integer",
@@ -87,5 +176,446 @@
     "configuration_count",
     "interpretation"
   ],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "ratio": {
+      "type": "object",
+      "properties": {
+        "numerator": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "numerator",
+        "denominator",
+        "rate"
+      ],
+      "additionalProperties": false
+    },
+    "statistics": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "median": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mean": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "population_stddev": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "n",
+        "median",
+        "mean",
+        "min",
+        "max",
+        "population_stddev"
+      ],
+      "additionalProperties": false
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "planned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "completed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outcomes": {
+          "type": "object",
+          "properties": {
+            "SUCCESS": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "RESOLUTION_FAILED": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "FUNCTIONAL_FAILURE": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "TIMEOUT": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "PROVIDER_ERROR": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "INFRASTRUCTURE_ERROR": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "EVALUATION_ERROR": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "SUCCESS",
+            "RESOLUTION_FAILED",
+            "FUNCTIONAL_FAILURE",
+            "TIMEOUT",
+            "PROVIDER_ERROR",
+            "INFRASTRUCTURE_ERROR",
+            "EVALUATION_ERROR"
+          ],
+          "additionalProperties": false
+        },
+        "end_to_end_success": {
+          "$ref": "#/$defs/ratio"
+        },
+        "functional_success_among_evaluable": {
+          "$ref": "#/$defs/ratio"
+        },
+        "resolution_seconds": {
+          "$ref": "#/$defs/statistics"
+        },
+        "metrics": {
+          "type": "object"
+        },
+        "observability": {
+          "type": "object"
+        },
+        "interpretation": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "planned",
+        "completed",
+        "missing",
+        "outcomes",
+        "end_to_end_success",
+        "functional_success_among_evaluable",
+        "resolution_seconds",
+        "metrics",
+        "observability",
+        "interpretation"
+      ],
+      "additionalProperties": false
+    },
+    "configuration": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "endpoint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "network": {
+          "type": "string",
+          "minLength": 1
+        },
+        "settings": {
+          "type": "object"
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "campaign_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "by_case": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scenario": {
+                "type": "string",
+                "minLength": 1
+              },
+              "operation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "summary": {
+                "$ref": "#/$defs/summary"
+              }
+            },
+            "required": [
+              "scenario",
+              "operation",
+              "summary"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "by_difficulty": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/summary"
+          }
+        },
+        "by_language": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/summary"
+          }
+        },
+        "cohorts": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/summary"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "provider",
+        "model",
+        "endpoint",
+        "network",
+        "settings",
+        "aliases",
+        "campaign_ids",
+        "summary",
+        "by_case",
+        "by_difficulty",
+        "by_language",
+        "cohorts"
+      ],
+      "additionalProperties": false
+    },
+    "case": {
+      "type": "object",
+      "properties": {
+        "scenario": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "difficulty": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1
+        },
+        "conflict_expected": {
+          "type": "boolean"
+        },
+        "scenario_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "evaluation_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "scenario",
+        "name",
+        "difficulty",
+        "language",
+        "conflict_expected",
+        "scenario_fingerprint",
+        "evaluation_fingerprint",
+        "operation"
+      ],
+      "additionalProperties": false
+    },
+    "run": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "campaign": {
+          "type": "string",
+          "minLength": 1
+        },
+        "configuration_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "scenario": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repetition": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "enum": [
+            "SUCCESS",
+            "RESOLUTION_FAILED",
+            "FUNCTIONAL_FAILURE",
+            "TIMEOUT",
+            "PROVIDER_ERROR",
+            "INFRASTRUCTURE_ERROR",
+            "EVALUATION_ERROR"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "metrics": {
+          "type": "object"
+        },
+        "failed_checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "category": {
+                "enum": [
+                  "git",
+                  "validity",
+                  "functional",
+                  "reference"
+                ]
+              },
+              "description": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "PASS",
+                  "FAIL",
+                  "ERROR",
+                  "SKIPPED"
+                ]
+              },
+              "diagnostic": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "category",
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "id",
+        "campaign",
+        "configuration_id",
+        "scenario",
+        "operation",
+        "repetition",
+        "status",
+        "path",
+        "repository",
+        "diagnostics",
+        "metrics",
+        "failed_checks"
+      ],
+      "additionalProperties": false
+    }
+  }
 }
