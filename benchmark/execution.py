@@ -144,11 +144,12 @@ for oid in listing.stdout.splitlines():
 print('clean')
 '''
 
-def run(root, directory, data, op, profile, campaign=None, timeout=None):
+def _run(root, directory, data, op, profile, campaign=None, timeout=None, output_parent=None, run_id=None, reference=None):
     result_root = Path(root) / 'results'
     result_root.mkdir(exist_ok=True)
-    run_id = identifier('run')
-    output = result_root / run_id
+    run_id = run_id or identifier('run')
+    output = (Path(output_parent) if output_parent else result_root) / run_id
+    output.parent.mkdir(parents=True, exist_ok=True)
     output.mkdir()
     envspec = data.get('environment', {})
     docker = Docker(envspec.get('image', DEFAULT_IMAGE), envspec)
@@ -158,6 +159,10 @@ def run(root, directory, data, op, profile, campaign=None, timeout=None):
                 'evaluation_fingerprint': fingerprint(Path(directory) / 'evaluation'),
                 'benchmark_fingerprint': fingerprint(Path(__file__).parent),
                 'initial': {}, 'environment': {}, 'executable': {}}
+    if reference:
+        from .storage import evaluation_revision
+        metadata['reference'] = reference
+        metadata['evaluation_revision'] = evaluation_revision(root)
     credential_name = profile.get('credential_env')
     credentials = {credential_name: os.environ[credential_name]} if credential_name and credential_name in os.environ else {}
     secrets = list(credentials.values())
@@ -174,11 +179,18 @@ def run(root, directory, data, op, profile, campaign=None, timeout=None):
         metadata['environment'] = docker.inspect()
         docker.image = metadata['environment']['id']
         executable, binary = binary_metadata(profile['executable'], metadata['environment']['architecture'])
+        if reference:
+            if initial != reference['initial'] or fingerprint(directory) != reference['scenario_fingerprint']:
+                raise ValueError('Prepared repository or scenario changed since preflight')
+            if any(metadata['environment'].get(k) != reference['resolution_image'][k] for k in ('id', 'architecture', 'os')):
+                raise ValueError('Resolution image changed since preflight')
         mounted = [(executable, '/opt/git-ez', True)]
         version = docker.run(['/opt/git-ez', '--version'], repo, mounted)
         if version['exit_code']:
             raise RuntimeError('Selected executable --version failed: ' + version['stderr'])
         metadata['executable'] = binary | {'version': version['stdout'].strip() or version['stderr'].strip()}
+        if reference and {k: metadata['executable'][k] for k in ('version', 'sha256')} != reference['executable']:
+            raise ValueError('Executable identity changed since preflight')
         configure(docker, repo, profile)
         # Refresh host-created index stat data using the container's filesystem view.
         refreshed = docker.run(['git', 'update-index', '--really-refresh'], repo)
@@ -261,3 +273,35 @@ def run(root, directory, data, op, profile, campaign=None, timeout=None):
         metadata['status'] = evaluation['status']
         dump(output / 'metadata.json', redact(metadata, secrets))
     return output
+
+
+def run(root, directory, data, op, profile, campaign=None, timeout=None, *, context=None, output_parent=None, run_id=None):
+    """A single run is a one-case (non-comparative) campaign, using the same storage."""
+    from .storage import preflight, allocate_campaign
+    if context is None:
+        try:
+            context = preflight(root, {profile['name']: profile}, timeout, (directory, data))
+        except Exception as error:
+            # No resolution was invoked; preserve an explicit unclassified infrastructure result.
+            output = Path(root) / 'results/unclassified' / identifier('run')
+            output.mkdir(parents=True)
+            dump(output / 'metadata.json', redact({'schema_version': 1, 'id': output.name, 'scenario': data,
+                 'operation': op, 'profile': profile, 'initial': {}, 'created': now(), 'isolated': True,
+                 'scenario_fingerprint': fingerprint(directory), 'evaluation_fingerprint': fingerprint(Path(directory) / 'evaluation'),
+                 'environment': {}, 'executable': {}, 'status': 'INFRASTRUCTURE_ERROR'}))
+            dump(output / 'error.json', {'error': redact(str(error))})
+            return output
+        row = {'scenario': data['id'], 'difficulty': data['difficulty'], 'operation': op['id'],
+               'operation_type': op['type'], 'profile': profile['name'], 'repetition': 1}
+        path, record = allocate_campaign(context, {'name': 'individual-run'}, {profile['name']: profile}, [row])
+        # A one-case debug run must never become comparative even for a one-case corpus.
+        record['comparative'] = False
+        run_id = identifier('run')
+        record['runs'] = [{'matrix_index': 0, 'id': run_id, 'path': 'runs/' + run_id}]
+        dump(path / 'campaign.json', redact(record))
+        campaign, output_parent = path.name, path / 'runs'
+    case = next(c for c in context['corpus']['cases'] if (c['scenario'], c['operation']['id']) == (data['id'], op['id']))
+    reference = case | {'executable': {k: context['binaries'][profile['name']][k] for k in ('version', 'sha256')},
+                        'evaluation_revision': context['corpus']['evaluation_revision'],
+                        'evaluation_contract': context['corpus']['evaluation_contract']}
+    return _run(root, directory, data, op, profile, campaign, timeout, output_parent, run_id, reference)

@@ -6,6 +6,7 @@ from pathlib import Path
 import jsonschema
 from .common import dump, fingerprint, identifier, inside, now, read, redact
 from .execution import DEFAULT_IMAGE, Docker, inspect_repository
+from .storage import evaluation_revision
 
 
 def check(check_id, category, description, condition, diagnostic=''):
@@ -80,16 +81,21 @@ def git_checks(docker, repo, initial, op, expectations):
     return checks, final
 
 
-def evaluate_copy(root, repo, directory, data, op, initial):
+def evaluate_copy(root, repo, directory, data, op, initial, reference=None):
     requirements = data.get('environment', {})
     docker = Docker(requirements.get('evaluation_image', requirements.get('image', DEFAULT_IMAGE)), requirements)
     result = {'schema_version': 1, 'created': now(), 'evaluation_fingerprint': fingerprint(Path(directory) / 'evaluation'),
               'checks': [], 'environment': {}, 'isolated': True,
-              'evaluator_fingerprint': fingerprint(Path(__file__).parent),
+              'evaluator_fingerprint': evaluation_revision(root),
               'contract_fingerprint': fingerprint(Path(root) / 'schemas/evaluation.schema.json'),
               'reference_similarity': {'available': False, 'value': None, 'note': 'Optional structural similarity is not scored'}}
     try:
         result['environment'] = docker.inspect()
+        if reference and (result['environment']['id'] != reference['evaluation_image']['id']
+                          or result['evaluation_fingerprint'] != reference['evaluation_fingerprint']
+                          or result['evaluator_fingerprint'] != reference['evaluation_revision']
+                          or result['contract_fingerprint'] != reference['evaluation_contract']):
+            raise ValueError('Evaluation reference changed since preflight')
         docker.image = result['environment']['id']
         result['checks'], result['git_state'] = git_checks(docker, repo, initial, op, data['expectations'])
         evaldir = Path(directory) / 'evaluation'
@@ -123,7 +129,8 @@ def evaluate(root, output, directory, data):
     with tempfile.TemporaryDirectory(prefix='ez-evaluation-') as temporary:
         repo = Path(temporary) / 'repository'
         shutil.copytree(output / 'repository', repo, symlinks=True)
-        result = evaluate_copy(root, repo, directory, data, metadata['operation'], metadata['initial'])
+        reference = metadata.get('reference') if fingerprint(directory) == metadata['scenario_fingerprint'] else None
+        result = evaluate_copy(root, repo, directory, data, metadata['operation'], metadata['initial'], reference)
     resolution = read(output / 'resolution.json') if (output / 'resolution.json').exists() else {'exit_code': 125}
     if (output / 'latest-audit.json').exists():
         pointer = read(output / 'latest-audit.json')

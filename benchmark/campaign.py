@@ -36,20 +36,19 @@ def expand(root, definition, profiles, max_executions=None):
 
 
 def execute(root, definition, profiles, matrix):
-    campaign_id = identifier('campaign')
-    output = Path(root) / 'results' / campaign_id
-    output.mkdir(parents=True)
-    record = {'schema_version': 1, 'id': campaign_id, 'created': now(), 'definition': definition,
-              'profiles': {name: profiles[name] for name in definition['profiles']}, 'matrix': matrix, 'runs': []}
-    dump(output / 'campaign.json', redact(record))
+    from .storage import preflight, allocate_campaign
+    active = {name: profiles[name] for name in definition['profiles']}
+    context = preflight(root, active, definition.get('execution', {}).get('timeout'))
+    output, record = allocate_campaign(context, definition, active, matrix)
     from .scenarios import scenario, operation
     for index, row in enumerate(matrix, 1):
         print(f'[{index}/{len(matrix)}] {row["scenario"]} {row["operation"]} {row["profile"]}', flush=True)
         directory, data = scenario(root, row['scenario'])
-        result = run(root, directory, data, operation(data, row['operation']), profiles[row['profile']], campaign_id,
-                     definition.get('execution', {}).get('timeout'))
-        record['runs'].append({'matrix_index': index - 1, 'id': result.name})
+        run_id = identifier('run')
+        record['runs'].append({'matrix_index': index - 1, 'id': run_id, 'path': 'runs/' + run_id})
         dump(output / 'campaign.json', redact(record))
+        run(root, directory, data, operation(data, row['operation']), active[row['profile']], output.name,
+            definition.get('execution', {}).get('timeout'), context=context, output_parent=output / 'runs', run_id=run_id)
     from .reporting import report
     dump(output / 'summary.json', report(root, output))
     return output

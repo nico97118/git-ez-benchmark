@@ -1,7 +1,8 @@
 """Explicit denominators, failures and matched-pair compatibility."""
 from collections import Counter, defaultdict
 from pathlib import Path
-from .common import read
+from .common import read, inside
+from .storage import linked_run
 from . import metrics as audit_metrics
 from .evaluation import classify
 
@@ -11,13 +12,25 @@ OUTCOMES = ['SUCCESS', 'RESOLUTION_FAILED', 'FUNCTIONAL_FAILURE', 'TIMEOUT', 'PR
 def run_record(path):
     metadata = read(path / 'metadata.json')
     evaluation = None
-    if (path / 'latest-evaluation.json').exists():
+    expected = metadata.get('evaluation_fingerprint')
+    for candidate in sorted((path / 'evaluations').glob('*/evaluation.json')):
+        if candidate.is_symlink() or candidate.parent.is_symlink():
+            raise ValueError('Symlink evaluation record')
+        record = read(candidate)
+        if expected and record.get('evaluation_fingerprint') != expected:
+            continue
+        if metadata.get('scenario_fingerprint') and record.get('scenario_fingerprint') != metadata['scenario_fingerprint']:
+            continue
+        if metadata.get('evaluation_revision') and record.get('evaluator_fingerprint') != metadata['evaluation_revision']:
+            continue
+        evaluation = record
+    if not expected and (path / 'latest-evaluation.json').exists():
         latest = read(path / 'latest-evaluation.json')
-        evaluation = read(path / 'evaluations' / latest['id'] / 'evaluation.json')
+        evaluation = read(inside(path / 'evaluations', latest['id']) / 'evaluation.json')
     metadata['evaluation'] = evaluation
     if (path / 'latest-audit.json').exists():
         pointer = read(path / 'latest-audit.json')
-        metadata.setdefault('resolution', {})['audit'] = read(path / 'audit-imports' / pointer['id'] / 'audit.json')
+        metadata.setdefault('resolution', {})['audit'] = read(inside(path / 'audit-imports', pointer['id']) / 'audit.json')
     metadata['status'] = evaluation['status'] if evaluation else metadata.get('status', 'INFRASTRUCTURE_ERROR')
     from .audit import consistency
     if metadata.get('resolution', {}).get('audit'):
@@ -73,7 +86,8 @@ def report(root, path, group=None):
         record = run_record(path)
         return {'id': path.name, 'summary': aggregate([record], 1), 'run': record}
     campaign = read(path / 'campaign.json')
-    records = [run_record(Path(root) / 'results' / r['id']) for r in campaign['runs'] if (Path(root) / 'results' / r['id'] / 'metadata.json').exists()]
+    paths = [linked_run(root, path, r) for r in campaign['runs']]
+    records = [run_record(p) for p in paths if (p / 'metadata.json').exists()]
     result = {'id': path.name, 'summary': aggregate(records, len(campaign['matrix']))}
     if group:
         def key(r):
@@ -124,12 +138,13 @@ def compatibility(left, right):
 
 def compare(root, left_path, right_path):
     def records(path):
-        c = read(Path(path) / 'campaign.json')
+        campaign_path = Path(path)
+        c = read(campaign_path / 'campaign.json')
         groups = defaultdict(list)
         for row in c['matrix']:
             groups[(row['scenario'], row['operation'])]  # Preserve planned-but-missing pairs.
         for r in c['runs']:
-            path = Path(root) / 'results' / r['id']
+            path = linked_run(root, campaign_path, r)
             if (path / 'metadata.json').exists():
                 record = run_record(path)
                 row = c['matrix'][r['matrix_index']]
@@ -137,6 +152,10 @@ def compare(root, left_path, right_path):
                 record['_profile'] = row['profile']
                 groups[(record['scenario']['id'], record['operation']['id'])].append(record)
         return c, groups
+    from .storage import group_of
+    left_group, right_group = group_of(left_path), group_of(right_path)
+    if left_group != right_group:
+        raise ValueError('Cannot compare different corpus or executable groups')
     lc, left = records(left_path)
     rc, right = records(right_path)
     pairs = []

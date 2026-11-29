@@ -6,6 +6,7 @@ import jsonschema
 import yaml
 from pathlib import Path
 from .common import inside, read
+from .storage import locate
 from .scenarios import discover, load, operation, profiles, scenario
 
 
@@ -41,6 +42,10 @@ def parser():
     report.add_argument('result')
     report.add_argument('--json', action='store_true')
     report.add_argument('--group-by', choices=['model', 'provider', 'version', 'scenario', 'difficulty', 'operation'])
+    commands.add_parser('groups', help='List corpus/git-ez groups available for model comparisons')
+    migrate = commands.add_parser('migrate-results', help='Preview legacy import and unclassifiable run cleanup')
+    migrate.add_argument('--apply', action='store_true')
+    migrate.add_argument('--prune', action='store_true')
     compare = commands.add_parser('compare')
     compare.add_argument('left')
     compare.add_argument('right')
@@ -104,7 +109,7 @@ def main(argv=None):
                 return int(document['summary']['outcomes']['SUCCESS'] != len(matrix))
         elif args.command == 'evaluate':
             from .evaluation import evaluate
-            output = inside(root / 'results', args.result)
+            output = locate(root, args.result)
             metadata = read(output / 'metadata.json')
             directory, data = scenario(root, metadata['scenario']['id'])
             document = evaluate(root, output, directory, data)
@@ -112,14 +117,28 @@ def main(argv=None):
             return int(document['status'] != 'SUCCESS')
         elif args.command == 'import-audit':
             from .audit import reimport
-            print(json.dumps(reimport(inside(root / 'results', args.result)), indent=2))
+            print(json.dumps(reimport(locate(root, args.result)), indent=2))
         elif args.command == 'report':
             from .reporting import report, terminal
-            document = report(root, inside(root / 'results', args.result), args.group_by)
+            output = locate(root, args.result)
+            if (output / 'group.json').is_file():
+                raise ValueError('Select a run or campaign for its individual report')
+            document = report(root, output, args.group_by)
             print(json.dumps(document, indent=2) if args.json else terminal(document))
+        elif args.command == 'groups':
+            from .storage import result_directories
+            for output in result_directories(root):
+                if (output / 'group.json').is_file():
+                    print(output.relative_to(root / 'results'))
+        elif args.command == 'migrate-results':
+            from .migration import migrate
+            print(json.dumps(migrate(root, args.apply, args.prune), indent=2))
         elif args.command == 'compare':
             from .reporting import compare
-            print(json.dumps(compare(root, inside(root / 'results', args.left), inside(root / 'results', args.right)), indent=2))
+            from .storage import group_of
+            if group_of(locate(root, args.left)) is None or group_of(locate(root, args.right)) is None:
+                raise ValueError('Migrate legacy campaigns first; use report GROUP for the full model comparison')
+            print(json.dumps(compare(root, locate(root, args.left), locate(root, args.right)), indent=2))
     except (ValueError, KeyError, OSError, RuntimeError, jsonschema.ValidationError, yaml.YAMLError) as error:
         print(f'Error: {error}', file=sys.stderr)
         return 2

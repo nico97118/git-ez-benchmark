@@ -227,6 +227,12 @@
     "benchmark_fingerprint": {
       "type": "string",
       "minLength": 1
+    },
+    "reference": {
+      "type": "object"
+    },
+    "evaluation_revision": {
+      "type": "string"
     }
   },
   "required": [
