@@ -38,7 +38,9 @@ class InfrastructureTests(unittest.TestCase):
         return prepare(self.root, self.directory, self.data, self.op)
 
     def test_discovery_and_validation(self):
-        self.assertEqual(len(discover(ROOT)), 6)
+        discovered = discover(ROOT)
+        self.assertTrue({'python', 'c', 'cpp', 'shell'} <= {data['language'] for _, data in discovered})
+        self.assertEqual(len(discovered), len({data['id'] for _, data in discovered}))
         with self.assertRaises(ValueError):
             scenario(ROOT, 'missing')
         bad = copy.deepcopy(self.data)
@@ -121,11 +123,21 @@ class InfrastructureTests(unittest.TestCase):
             if data['expectations']['conflict_expected']:
                 reference = (directory / 'evaluation/reference.sh').read_text()
                 self.assertNotIn(reference.strip(), blobs)
-                for embedded in re.findall(r'files = json.loads\((.*)\)', reference):
-                    contents = json.loads(ast.literal_eval(embedded))
-                    if 'app.py' in contents:
-                        # Behavioral reference content must not exist even in dangling blobs.
-                        self.assertNotIn(contents['app.py'].strip(), blobs)
+                combined_paths = {'007-c-inventory-api': 'inventory.c',
+                                  '008-cpp-retry-budget': 'retry.cpp',
+                                  '009-python-dirty-billing': 'invoice.py',
+                                  '010-shell-deploy-config': 'config.sh'}
+                if data['id'] in combined_paths:
+                    name = combined_paths[data['id']]
+                    contents = re.findall(r"cat > " + re.escape(name) + r" <<'SOURCE'\n(.*?)^SOURCE$", reference, re.M | re.S)
+                    self.assertTrue(contents)
+                    for content in contents:
+                        self.assertNotIn(content.strip(), {b.strip() for b in blobs})
+                else:
+                    for embedded in re.findall(r'files = json.loads\((.*)\)', reference):
+                        contents = json.loads(ast.literal_eval(embedded))
+                        if 'app.py' in contents:
+                            self.assertNotIn(contents['app.py'].strip(), blobs)
             self.assertEqual(git(repo, 'fsck', '--no-reflogs', '--unreachable'), '')
 
     def test_bundle_import(self):
@@ -143,8 +155,9 @@ class InfrastructureTests(unittest.TestCase):
 
     def test_campaign_matrix_repetitions_and_limit(self):
         definition = {'profiles': ['a', 'b'], 'repetitions': 3, 'operations': ['merge', 'rebase']}
-        matrix = expand(ROOT, definition, {'a': {}, 'b': {}}, 100)
-        self.assertEqual(len(matrix), 66)
+        expected = sum(len(data['operations']) for _, data in discover(ROOT)) * 2 * 3
+        matrix = expand(ROOT, definition, {'a': {}, 'b': {}}, expected)
+        self.assertEqual(len(matrix), expected)
         self.assertEqual({r['repetition'] for r in matrix}, {1, 2, 3})
         for maximum in [0, -1, 10]:
             with self.assertRaises(ValueError):

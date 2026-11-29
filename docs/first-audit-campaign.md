@@ -87,7 +87,7 @@ PY
 ./bench campaign local/corpus-remote.yaml --dry-run
 ```
 
-Each selects **11** supported scenario-operation pairs, one repetition, one
+Each selects **19** supported scenario-operation pairs, one repetition, one
 profile. The local corpus invocation is:
 
 ```sh

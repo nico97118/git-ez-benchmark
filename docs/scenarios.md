@@ -6,6 +6,8 @@ hidden validation and reference/negative-control assets. Discovery uses
 `scenarios/*/scenario.yaml`; the ID must match the directory. Run `./bench list`
 and `./bench show NNN` to verify discovery. Use the existing small scenarios as
 complete examples; no registration or language adapter is required.
+See [the corpus guide](corpus.md) for the current language/difficulty matrix and
+production-inspired mixed-purpose histories.
 
 Schema version 1 is defined by `schemas/scenario.schema.json`. Unknown fields are
 rejected. Required metadata: stable ID, name, description, difficulty 1–5,

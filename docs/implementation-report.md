@@ -169,8 +169,8 @@ and server, not separately discoverable effective parameters.
    reachable interface and align `num_ctx` with declared context capacity.
 3. Run `./bench qualify --all` and the Docker infrastructure suite on your host.
 4. Copy `campaigns/example.yaml`, select profiles and repetitions, and run its
-   dry-run. Review the count and explicit maximum. One profile yields 33 runs;
-   two profiles yield 66. Start with one scenario if model compatibility is unknown.
+   dry-run. Review the count and explicit maximum. The expanded corpus now yields
+   57 runs for one profile and 114 for two (raise the explicit limit if intended). Start with one scenario if model compatibility is unknown.
 5. Explicitly invoke the campaign to make real requests. Export only the selected
    runtime credential for remote profiles; these can incur charges. No monetary
    cap is promised. Never pass hidden checks to git-ez.

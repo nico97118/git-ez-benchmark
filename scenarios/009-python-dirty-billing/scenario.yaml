@@ -1,0 +1,43 @@
+schema_version: 1
+id: 009-python-dirty-billing
+name: Billing decimal migration across mixed feature commits
+description: Rebase coupon and shipping changes onto a decimal-money API migration
+  with unrelated documentation and operations edits.
+difficulty: 4
+language: python
+tags:
+- synthetic
+- production-inspired
+- mixed-purpose-commits
+- multi-commit
+- money
+- api-migration
+- successive-conflicts
+repository:
+  type: generated
+  setup: setup.sh
+  network: false
+operations:
+- id: merge
+  type: merge
+  checkout: feature
+  target: main
+- id: rebase
+  type: rebase
+  checkout: feature
+  target: main
+expectations:
+  conflict_expected: true
+  clean_worktree: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  reference: evaluation/reference.sh
+  negative_controls:
+  - ours
+  - theirs
+  - id: discount-shipping
+    script: evaluation/discount-shipping.sh
+timeouts:
+  resolution: 300
+  evaluation: 60
+  preparation: 60

@@ -44,6 +44,7 @@ missing executions. No automatic retry or publication occurs.
 
 - [Architecture and isolation](docs/architecture.md)
 - [Installation, provider profiles and troubleshooting](docs/installation.md)
+- [Scenario corpus: languages, difficulty and conflict patterns](docs/corpus.md)
 - [Adding and qualifying scenarios](docs/scenarios.md)
 - [Campaigns, results and comparisons](docs/results.md)
 - [Audit metrics, coverage and historical reimport](docs/audit-observability.md)
