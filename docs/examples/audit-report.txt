@@ -1,0 +1,22 @@
+Deterministic fixture qualification, not real-model quality evidence.
+campaign-20261129T034840-b1dc09c91a1b: 4/4 completed (0 missing)
+  SUCCESS: 3
+  RESOLUTION_FAILED: 0
+  FUNCTIONAL_FAILURE: 0
+  TIMEOUT: 0
+  PROVIDER_ERROR: 1
+  INFRASTRUCTURE_ERROR: 0
+  EVALUATION_ERROR: 0
+  End-to-end success: 3/4
+  Functional success among evaluable: 3/3
+  Valid audits: 2/4
+  Verified integration: 3/4
+  resolution.attempts: median=1.0; complete 2/4, partial 0, unavailable 2
+  llm.model_calls: median=2.5; complete 2/4, partial 0, unavailable 2
+  input_tokens: median=30; complete 1/4, partial 1, unavailable 2
+  output_tokens: median=3; complete 1/4, partial 1, unavailable 2
+  total_tokens: median=33; complete 1/4, partial 1, unavailable 2
+  git_ez_seconds: median=0.526; complete 2/4, partial 0, unavailable 2
+  model_seconds: median=0.0225; complete 2/4, partial 0, unavailable 2
+  Structured failures: provider=1, resolution=0, git=0, configuration=0, validation=0, interruption=0, internal=0, unknown=0
+Descriptive observations; small samples are not statistically conclusive.

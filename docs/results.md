@@ -38,7 +38,8 @@ A run contains:
   fingerprints and the original outcome. Executable content is not
   copied; retain original binaries separately by hash for replay.
 - `resolution.json`, `stdout.log`, `stderr.log`: timestamps, wall time, exit,
-  timeout, redacted native argv/logs, cleanup status, unavailable metrics.
+  timeout, redacted native argv/logs, cleanup status, public audit observations
+  and field-specific metric coverage.
 - `git-state-before.json`, `git-state-after.json`, `resolution.diff`: native state
   and tracked diff against initial HEAD. The full `repository/` also preserves
   untracked files, history, worktree and interrupted operation state.
@@ -73,17 +74,18 @@ with valid Git integration but incorrect code. TIMEOUT takes precedence over
 partial checks. Docker launch/cleanup/setup/binary failures are
 INFRASTRUCTURE_ERROR. A broken evaluator is EVALUATION_ERROR when resolution
 otherwise succeeded. Partial evaluation is retained for all statuses.
-PROVIDER_ERROR is reserved for reliable provider attribution; current git-ez
-exit codes do not distinguish provider and other execution failures, so generic
-nonzero exits retain `failure_origin: unavailable`, **not** a model-reasoning
-verdict. Do not infer reasoning quality from these generic failures. This is an
-explicit current observability limitation, not an stderr keyword classifier.
+PROVIDER_ERROR uses validated public audit attribution when consistent with the
+external process. The structured origin also distinguishes native Git, validation,
+configuration, interruption and internal failures. Generic failures remain
+unknown; there is no stderr keyword classifier. Missing/invalid audit evidence
+does not invalidate functional success. See [audit observability](audit-observability.md).
 
 Reports include every planned execution, completed/missing counts, every outcome,
 duration median/range/population standard deviation, and available token/cost
-statistics with coverage. Unavailable request/conflict/token/cost/retry counts
-are null, never fabricated zero. Journals may allow manual version-specific
-analysis; no stable aggregate parser is assumed. End-to-end success uses **all
+statistics with coverage. Public counters and usage are imported only from a validated execution summary.
+Complete observations and partial subtotals have separate distributions and
+field-specific coverage. Exact HTTP requests, provider retries and cost remain
+unavailable. Older/missing audits retain nulls, never fabricated zero. End-to-end success uses **all
 planned** executions as denominator. Functional success among evaluable runs
 uses executions with complete mandatory checks and passing Git checks; failed
 invocations may still have independently evaluable code. Its numerator requires

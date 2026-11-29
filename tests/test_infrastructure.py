@@ -413,6 +413,16 @@ rm leaked.txt
             if path.is_file():
                 self.assertNotIn(b'synthetic-object-secret', path.read_bytes())
 
+    def test_audit_collection_failure_does_not_change_success(self):
+        from benchmark.reporting import report
+        with patch('benchmark.audit.collect', side_effect=OSError('untrusted error text')):
+            output = self.run_scenario('001')
+        result = report(self.root, output)
+        self.assertEqual(result['summary']['outcomes']['SUCCESS'], 1, result)
+        self.assertEqual(result['run']['resolution']['audit']['state'], 'collection_error')
+        self.assertTrue((output / 'repository/.git').is_dir())
+        self.assertNotIn('untrusted error text', json.dumps(result))
+
     def test_evaluator_has_no_credentials_and_readonly_tests(self):
         directory, data = scenario(ROOT, '001')
         _, repo, _ = prepare(self.root, directory, data, data['operations'][0])

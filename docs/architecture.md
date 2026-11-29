@@ -6,6 +6,8 @@ locale, timestamps and configuration, and implements guarded manual reset.
 `execution.py` invokes a selected executable through Docker and persists evidence.
 `evaluation.py` owns operation-specific Git checks and the hidden-script contract.
 `qualification.py` exercises deterministic references and negative controls.
+`audit.py` consumes only the pinned public audit summary with safe attribution
+and retention. `metrics.py` preserves availability and complete-only populations.
 `campaign.py` expands a sequential matrix; `reporting.py` accounts for all outcomes.
 The CLI assembles these modules without a provider client or plugin framework.
 
@@ -16,7 +18,9 @@ Resolution lifecycle:
 3. Inspect the selected image, verify executable architecture and record its SHA-256/version.
 4. Apply native `ez.*` public settings; supply only the selected credential by environment.
 5. Run `/opt/git-ez merge TARGET` or `/opt/git-ez rebase TARGET`, optionally with visible `--check` argv.
-6. Enforce timeout, force container cleanup, capture final Git state/diff and journals.
+6. Enforce timeout, force container cleanup, capture final Git state/diff and
+   execution-specific public audit observations. Audit failures remain distinct
+   from integration and evaluation failures.
 7. Preserve the native repository, including failed integration state.
 8. Create a new offline evaluation container over a disposable copy, with hidden files read-only.
 

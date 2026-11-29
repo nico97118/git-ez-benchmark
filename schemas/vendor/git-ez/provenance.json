@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/nico97118/git-ez-go",
+  "commit": "c96500756e4aa3454798c4fb6423c32593a80e52",
+  "path": "docs/audit/execution-summary-v1.schema.json",
+  "outer_schema_version": 4,
+  "summary_schema_version": 1,
+  "sha256": "8c2944ce21de95ff8759a0cde610c678c3da622b3dfdcba93a4ed0757cf070d3",
+  "license": "GPL-3.0-only"
+}

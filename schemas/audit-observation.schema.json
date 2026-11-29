@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "state": {
+      "enum": [
+        "valid",
+        "missing",
+        "legacy",
+        "incomplete",
+        "invalid",
+        "unsupported",
+        "ambiguous",
+        "discovery_error",
+        "collection_error"
+      ]
+    },
+    "outer_schema_version": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "summary_schema_version": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "provenance": {
+      "type": "object"
+    },
+    "summary": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "consistency_diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "historical": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "state",
+    "outer_schema_version",
+    "summary_schema_version",
+    "provenance",
+    "summary",
+    "diagnostics",
+    "artifacts"
+  ],
+  "additionalProperties": false
+}

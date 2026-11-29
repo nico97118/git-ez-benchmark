@@ -1,8 +1,9 @@
 """Explicit denominators, failures and matched-pair compatibility."""
-import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
 from .common import read
+from . import metrics as audit_metrics
+from .evaluation import classify
 
 OUTCOMES = ['SUCCESS', 'RESOLUTION_FAILED', 'FUNCTIONAL_FAILURE', 'TIMEOUT', 'PROVIDER_ERROR', 'INFRASTRUCTURE_ERROR', 'EVALUATION_ERROR']
 
@@ -14,15 +15,24 @@ def run_record(path):
         latest = read(path / 'latest-evaluation.json')
         evaluation = read(path / 'evaluations' / latest['id'] / 'evaluation.json')
     metadata['evaluation'] = evaluation
+    if (path / 'latest-audit.json').exists():
+        pointer = read(path / 'latest-audit.json')
+        metadata.setdefault('resolution', {})['audit'] = read(path / 'audit-imports' / pointer['id'] / 'audit.json')
     metadata['status'] = evaluation['status'] if evaluation else metadata.get('status', 'INFRASTRUCTURE_ERROR')
+    from .audit import consistency
+    if metadata.get('resolution', {}).get('audit'):
+        observed = metadata['resolution']['audit']
+        observed['consistency_diagnostics'] = consistency(observed, metadata['resolution'], (evaluation or {}).get('git_state'), metadata['operation'],
+                                                         audit_metrics.integration_complete(metadata) if evaluation and not evaluation.get('error') else None, metadata['profile'])
+    # Derive reporting status without rewriting an historical evaluation record.
+    if metadata.get('resolution') and metadata.get('status') != 'INFRASTRUCTURE_ERROR':
+        metadata['original_status'] = metadata['status']
+        metadata['status'] = classify(metadata['resolution'], evaluation)
     return metadata
 
 
 def stats(values):
-    if not values:
-        return None
-    return {'n': len(values), 'median': statistics.median(values), 'min': min(values), 'max': max(values),
-            'population_stddev': statistics.pstdev(values) if len(values) > 1 else None}
+    return audit_metrics.stats(values)
 
 
 def aggregate(records, planned):
@@ -53,6 +63,7 @@ def aggregate(records, planned):
             'end_to_end_success': {'numerator': counts['SUCCESS'], 'denominator': planned, 'rate': counts['SUCCESS'] / planned if planned else None},
             'functional_success_among_evaluable': {'numerator': functional, 'denominator': evaluable, 'rate': functional / evaluable if evaluable else None},
             'resolution_seconds': stats(durations), 'metrics': metrics,
+            'observability': audit_metrics.aggregate(records, planned),
             'interpretation': 'Descriptive observations; small samples are not statistically conclusive.'}
 
 
@@ -121,6 +132,9 @@ def compare(root, left_path, right_path):
             path = Path(root) / 'results' / r['id']
             if (path / 'metadata.json').exists():
                 record = run_record(path)
+                row = c['matrix'][r['matrix_index']]
+                record['_repetition'] = row['repetition']
+                record['_profile'] = row['profile']
                 groups[(record['scenario']['id'], record['operation']['id'])].append(record)
         return c, groups
     lc, left = records(left_path)
@@ -135,8 +149,26 @@ def compare(root, left_path, right_path):
         rp = sum((r['scenario'], r['operation']) == pair for r in rc['matrix'])
         if len(a) != lp or len(b) != rp:
             differences.append('incomplete execution matrix')
+        # Metric pairing is unambiguous only for one profile per side. Match the
+        # declared repetition slot; missing slots never shift later observations.
+        left_profiles = {row['profile'] for row in lc['matrix'] if (row['scenario'], row['operation']) == pair}
+        right_profiles = {row['profile'] for row in rc['matrix'] if (row['scenario'], row['operation']) == pair}
+        mixed = len(left_profiles) > 1 or len(right_profiles) > 1
+        amap = {r['_repetition']: r for r in a} if not mixed else {}
+        bmap = {r['_repetition']: r for r in b} if not mixed else {}
+        matched = sorted(set(amap) & set(bmap))
+        usable = [i for i in matched if not compatibility(amap[i], bmap[i])]
+        paired = audit_metrics.paired([amap[i] for i in usable], [bmap[i] for i in usable], max(lp, rp))
+        paired['matching'] = 'repetition within scenario-operation; one profile per campaign side'
+        paired['diagnostics'] = ['Multiple profiles per side prevent unambiguous metric pairing'] if mixed else []
+        aa = {((r.get('resolution', {}).get('audit') or {}).get('state', 'missing')) for r in a}
+        bb = {((r.get('resolution', {}).get('audit') or {}).get('state', 'missing')) for r in b}
+        left_summary, right_summary = aggregate(a, lp), aggregate(b, rp)
+        paired['coverage_differs'] = aa != bb or len(a) != len(b) or any(
+            left_summary['observability']['metrics'][name]['coverage'] != right_summary['observability']['metrics'][name]['coverage']
+            for name in audit_metrics.NAMES)
         pairs.append({'scenario': pair[0], 'operation': pair[1], 'compatible': not differences,
-                      'differences': differences, 'left': aggregate(a, lp), 'right': aggregate(b, rp)})
+                      'differences': differences, 'left': left_summary, 'right': right_summary, 'paired_observability': paired})
     return {'left': Path(left_path).name, 'right': Path(right_path).name, 'matched_pairs': pairs,
             'compatible': all(p['compatible'] for p in pairs),
             'note': 'Compare compatible matched pairs; model/provider/executable differences are intended comparison axes.'}
@@ -151,6 +183,19 @@ def terminal(document):
     for label, name in [('End-to-end success', 'end_to_end_success'), ('Functional success among evaluable', 'functional_success_among_evaluable')]:
         rate = s[name]
         lines.append(f"  {label}: {rate['numerator']}/{rate['denominator']}")
+    observed = s.get('observability')
+    if observed:
+        lines.append(f"  Valid audits: {observed['states']['valid']}/{s['planned']}")
+        integration = observed['integration_completion']
+        lines.append(f"  Verified integration: {integration['numerator']}/{integration['denominator']}")
+        for name in ['resolution.attempts', 'llm.model_calls', 'input_tokens', 'output_tokens', 'total_tokens', 'git_ez_seconds', 'model_seconds']:
+            m = observed['metrics'][name]
+            stat = m['complete']['statistics']
+            median = stat['median'] if stat else 'unavailable'
+            c = m['coverage']
+            lines.append(f"  {name}: median={median}; complete {c['complete']}/{s['planned']}, partial {c['partial']}, unavailable {c['unavailable']}")
+        failures = observed['failure_categories']
+        lines.append('  Structured failures: ' + ', '.join(f'{name}={count}' for name, count in failures.items()))
     lines.append(s['interpretation'])
     if document.get('groups'):
         for key, summary in document['groups'].items():

@@ -1,0 +1,151 @@
+{
+  "note": "Excerpt of deterministic actual-binary fixture qualification; no real model quality or billing evidence.",
+  "planned": 4,
+  "completed": 4,
+  "outcomes": {
+    "SUCCESS": 3,
+    "RESOLUTION_FAILED": 0,
+    "FUNCTIONAL_FAILURE": 0,
+    "TIMEOUT": 0,
+    "PROVIDER_ERROR": 1,
+    "INFRASTRUCTURE_ERROR": 0,
+    "EVALUATION_ERROR": 0
+  },
+  "end_to_end_success": {
+    "numerator": 3,
+    "denominator": 4,
+    "rate": 0.75
+  },
+  "functional_success_among_evaluable": {
+    "numerator": 3,
+    "denominator": 3,
+    "rate": 1.0
+  },
+  "observability": {
+    "states": {
+      "valid": 2,
+      "missing": 2,
+      "legacy": 0,
+      "incomplete": 0,
+      "invalid": 0,
+      "unsupported": 0,
+      "ambiguous": 0,
+      "discovery_error": 0,
+      "collection_error": 0
+    },
+    "integration_completion": {
+      "numerator": 3,
+      "denominator": 4,
+      "rate": 0.75,
+      "inspected": 4,
+      "unknown": 0,
+      "failed_checks": 1
+    },
+    "input_tokens": {
+      "population": "complete observations only; partial values are separate subtotals",
+      "coverage": {
+        "complete": 1,
+        "partial": 1,
+        "unavailable": 2,
+        "not_applicable": 0
+      },
+      "denominator": 4,
+      "known_zero": 0,
+      "complete": {
+        "statistics": {
+          "n": 1,
+          "median": 30,
+          "mean": 30,
+          "min": 30,
+          "max": 30,
+          "population_stddev": null
+        },
+        "sum": 30
+      },
+      "partial_subtotals": {
+        "statistics": {
+          "n": 1,
+          "median": 10,
+          "mean": 10,
+          "min": 10,
+          "max": 10,
+          "population_stddev": null
+        },
+        "sum": 10
+      },
+      "successful_complete": {
+        "statistics": {
+          "n": 1,
+          "median": 30,
+          "mean": 30,
+          "min": 30,
+          "max": 30,
+          "population_stddev": null
+        },
+        "sum": 30
+      },
+      "failed_complete": {
+        "statistics": null,
+        "sum": null
+      }
+    },
+    "model_invocations": {
+      "population": "complete observations only; partial values are separate subtotals",
+      "coverage": {
+        "complete": 2,
+        "partial": 0,
+        "unavailable": 2,
+        "not_applicable": 0
+      },
+      "denominator": 4,
+      "known_zero": 0,
+      "complete": {
+        "statistics": {
+          "n": 2,
+          "median": 2.5,
+          "mean": 2.5,
+          "min": 2,
+          "max": 3,
+          "population_stddev": 0.5
+        },
+        "sum": 5
+      },
+      "partial_subtotals": {
+        "statistics": null,
+        "sum": null
+      },
+      "successful_complete": {
+        "statistics": {
+          "n": 1,
+          "median": 3,
+          "mean": 3,
+          "min": 3,
+          "max": 3,
+          "population_stddev": null
+        },
+        "sum": 3
+      },
+      "failed_complete": {
+        "statistics": {
+          "n": 1,
+          "median": 2,
+          "mean": 2,
+          "min": 2,
+          "max": 2,
+          "population_stddev": null
+        },
+        "sum": 2
+      }
+    },
+    "failure_categories": {
+      "provider": 1,
+      "resolution": 0,
+      "git": 0,
+      "configuration": 0,
+      "validation": 0,
+      "interruption": 0,
+      "internal": 0,
+      "unknown": 0
+    }
+  }
+}

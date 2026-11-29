@@ -35,6 +35,8 @@ def parser():
     campaign.add_argument('--max-executions', type=int)
     evaluate = commands.add_parser('evaluate')
     evaluate.add_argument('result')
+    import_audit = commands.add_parser('import-audit', help='Append an offline audit import from retained evidence')
+    import_audit.add_argument('result')
     report = commands.add_parser('report')
     report.add_argument('result')
     report.add_argument('--json', action='store_true')
@@ -108,6 +110,9 @@ def main(argv=None):
             document = evaluate(root, output, directory, data)
             print(json.dumps(document, indent=2))
             return int(document['status'] != 'SUCCESS')
+        elif args.command == 'import-audit':
+            from .audit import reimport
+            print(json.dumps(reimport(inside(root / 'results', args.result)), indent=2))
         elif args.command == 'report':
             from .reporting import report, terminal
             document = report(root, inside(root / 'results', args.result), args.group_by)

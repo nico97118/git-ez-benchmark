@@ -46,7 +46,10 @@ missing executions. No automatic retry or publication occurs.
 - [Installation, provider profiles and troubleshooting](docs/installation.md)
 - [Adding and qualifying scenarios](docs/scenarios.md)
 - [Campaigns, results and comparisons](docs/results.md)
-- [Implementation report and validation](docs/implementation-report.md)
+- [Audit metrics, coverage and historical reimport](docs/audit-observability.md)
+- [First real model smoke campaign](docs/first-audit-campaign.md)
+- [Audit integration report](docs/audit-integration-report.md)
+- [Initial implementation report](docs/implementation-report.md)
 
 Infrastructure tests require no real credentials or model server:
 
@@ -56,9 +59,10 @@ BENCH_DOCKER_TESTS=1 .venv/bin/python -m unittest discover -s tests -v
 ```
 
 Docker is a practical local isolation boundary, not absolute protection against
-adversarial code. Public scenarios can appear in model training data. Provider
-error attribution and aggregate usage/cost metrics are currently unavailable
-through a stable git-ez black-box contract; reports preserve this uncertainty.
+adversarial code. Public scenarios can appear in model training data. The public git-ez audit v1 supplies structured failure attribution, invocation
+counters and field-specific token coverage when an audit exists. Costs and exact
+HTTP request/provider-retry counts remain unavailable; missing audits stay
+unavailable rather than becoming zeros.
 See the guides for security and reproducibility limits.
 
 GPL-3.0-only; see [LICENSE](LICENSE). Dependencies: PyYAML (MIT) for safe YAML

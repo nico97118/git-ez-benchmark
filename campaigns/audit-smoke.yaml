@@ -1,0 +1,11 @@
+schema_version: 1
+name: local-audit-smoke
+scenarios:
+  ids: [003-concurrent-features]
+operations: [merge]
+repetitions: 1
+profiles: [local-qwen]
+execution:
+  parallelism: 1
+  timeout: 300
+  max_executions: 1

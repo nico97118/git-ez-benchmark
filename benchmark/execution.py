@@ -127,25 +127,6 @@ def configure(docker, repo, profile):
         raise RuntimeError('Profile configuration failed: ' + result['stderr'])
 
 
-def extract_journals(repo, destination, secrets):
-    # Copy only conventional git-ez evidence directories, never following symlinks.
-    for base in (repo / '.git/git-ez', repo / '.git/ez'):
-        if base.is_dir() and not base.is_symlink() and base.resolve().is_relative_to(repo.resolve()):
-            for file in base.rglob('*'):
-                if file.is_file() and not file.is_symlink() and file.resolve().is_relative_to(repo.resolve()):
-                    relative = file.relative_to(repo / '.git')
-                    target = destination / relative
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    raw = file.read_bytes()
-                    try:
-                        target.write_text(redact(raw.decode(), secrets))
-                    except UnicodeDecodeError:
-                        # Do not publish uninspectable binary audit artifacts.
-                        target.with_suffix(target.suffix + '.omitted').write_text('Binary audit artifact omitted\n')
-                    # Sanitize in-place copies in the persisted repository as well.
-                    if target.exists():
-                        file.write_bytes(target.read_bytes())
-
 
 
 SECRET_SCAN = r'''
@@ -182,6 +163,9 @@ def run(root, directory, data, op, profile, campaign=None, timeout=None):
     secrets = list(credentials.values())
     dump(output / 'metadata.json', redact(metadata, secrets))
     repo = None
+    resolution = None
+    final = None
+    audit_before = {'error': 'Execution did not reach audit discovery'}
     try:
         if credential_name and not credentials:
             raise ValueError(f'Missing credential environment variable: {credential_name}')
@@ -204,6 +188,8 @@ def run(root, directory, data, op, profile, campaign=None, timeout=None):
         if profile.get('check'):
             command += ['--check', *profile['check']]
         effective_timeout = timeout or profile.get('timeout') or data.get('timeouts', {}).get('resolution', 300)
+        from .audit import snapshot
+        audit_before = snapshot(repo)
         resolution = docker.run(command, repo, mounted, network=profile.get('network', 'bridge'), credentials=credentials, timeout=effective_timeout)
         resolution['timeout_seconds'] = effective_timeout
         metadata['environment']['limits'] = {k: envspec.get(k, v) for k, v in {'cpus': 2, 'memory': '1g', 'pids': 256}.items()}
@@ -212,7 +198,7 @@ def run(root, directory, data, op, profile, campaign=None, timeout=None):
             raise RuntimeError('Executable changed during execution')
         resolution['metrics'] = {key: None for key in ['llm_requests', 'conflicts', 'input_tokens', 'output_tokens', 'cost', 'retries']}
         resolution['failure_origin'] = 'unavailable' if resolution['exit_code'] else None
-        resolution['metrics_note'] = 'Unavailable: no stable aggregate black-box metrics contract; see retained journals.'
+        resolution['metrics_note'] = 'Public audit metrics retain per-field coverage; HTTP request counts, provider retries and cost remain unavailable.'
         resolution = redact(resolution, secrets)
         dump(output / 'resolution.json', resolution)
         (output / 'stdout.log').write_text(resolution['stdout'])
@@ -237,8 +223,26 @@ def run(root, directory, data, op, profile, campaign=None, timeout=None):
         try:
             if repo is not None and repo.exists():
                 # Sanitize and verify artifacts on every exit path, including interruption.
+                from .audit import collect, consistency, observation
                 try:
-                    extract_journals(repo, output / 'journals', secrets)
+                    observed = collect(audit_before, repo, output / 'journals', secrets)
+                except Exception:
+                    observed = observation('collection_error', 'Audit import failed; external result retained')
+                if resolution is not None:
+                    observed['consistency_diagnostics'] = consistency(observed, resolution, final, op, profile=profile)
+                    resolution['audit'] = observed
+                    from .metrics import failure_origin, legacy_metrics
+                    try:
+                        resolution['failure_origin'] = failure_origin(resolution)
+                        resolution['metrics'] = legacy_metrics(resolution)
+                    except Exception:
+                        resolution['audit'] = observation('collection_error', 'Audit metric normalization failed')
+                        resolution['failure_origin'] = 'unknown' if resolution['exit_code'] else None
+                        resolution['metrics'] = legacy_metrics(resolution)
+                    resolution = redact(resolution, secrets)
+                    dump(output / 'resolution.json', resolution)
+                    metadata['resolution'] = {k: v for k, v in resolution.items() if k not in {'stdout', 'stderr'}}
+                try:
                     if secrets:
                         scan = docker.run(['python3', '-c', SECRET_SCAN, *credentials], repo, credentials=credentials)
                         if scan['exit_code'] or scan['timeout'] or scan['stdout'].strip() != 'clean':

@@ -34,8 +34,13 @@ def classify(resolution, evaluation):
         return 'TIMEOUT'
     if resolution.get('exit_code') in {125, 126, 127}:
         return 'INFRASTRUCTURE_ERROR'
-    # Current git-ez has no stable machine-readable provider error taxonomy.
-    # Do not infer provider errors from arbitrary stderr text.
+    # Only validated, consistent public attribution refines an external failure.
+    from .metrics import failure_origin
+    origin = failure_origin(resolution)
+    if resolution.get('exit_code') != 0 and origin in {'configuration', 'internal'}:
+        return 'INFRASTRUCTURE_ERROR'
+    if resolution.get('exit_code') != 0 and origin == 'provider':
+        return 'PROVIDER_ERROR'
     if resolution.get('provider_error') is True:
         return 'PROVIDER_ERROR'
     if resolution.get('exit_code') != 0:
@@ -120,6 +125,15 @@ def evaluate(root, output, directory, data):
         shutil.copytree(output / 'repository', repo, symlinks=True)
         result = evaluate_copy(root, repo, directory, data, metadata['operation'], metadata['initial'])
     resolution = read(output / 'resolution.json') if (output / 'resolution.json').exists() else {'exit_code': 125}
+    if (output / 'latest-audit.json').exists():
+        pointer = read(output / 'latest-audit.json')
+        resolution['audit'] = read(output / 'audit-imports' / pointer['id'] / 'audit.json')
+    from .audit import consistency
+    from .metrics import integration_complete
+    result['audit_consistency_diagnostics'] = consistency(resolution.get('audit'), resolution, result.get('git_state'), metadata['operation'],
+                                                        integration_complete({'evaluation': result}) if not result.get('error') else None, metadata['profile'])
+    if resolution.get('audit'):
+        resolution['audit']['consistency_diagnostics'] = result['audit_consistency_diagnostics']
     result['status'] = classify(resolution, result)
     result['id'] = record.name
     result['scenario_fingerprint'] = fingerprint(directory)
