@@ -4,6 +4,7 @@ from pathlib import Path
 from .common import read, inside
 from .storage import linked_run
 from . import metrics as audit_metrics
+from .compatibility import compatibility
 from .outcomes import OUTCOMES, classify, execution_status, evaluation_status, recorded_execution
 
 
@@ -122,24 +123,6 @@ def report(root, path, group=None):
     return result
 
 
-def compatibility(left, right):
-    differences = []
-    for key in ['scenario_fingerprint', 'evaluation_fingerprint', 'benchmark_fingerprint', 'initial', 'operation', 'environment']:
-        a = left.get('evaluation', {}).get(key) if key == 'evaluation_fingerprint' and left.get('evaluation') else left.get(key)
-        b = right.get('evaluation', {}).get(key) if key == 'evaluation_fingerprint' and right.get('evaluation') else right.get(key)
-        if a != b:
-            differences.append(key)
-    if left.get('resolution', {}).get('timeout_seconds') != right.get('resolution', {}).get('timeout_seconds'):
-        differences.append('resolution.timeout_seconds')
-    for key in ['evaluator_fingerprint', 'contract_fingerprint']:
-        if (left.get('evaluation') or {}).get(key) != (right.get('evaluation') or {}).get(key):
-            differences.append(key)
-    for key in ['settings', 'check', 'timeout', 'network']:
-        if left['profile'].get(key) != right['profile'].get(key):
-            differences.append('profile.' + key)
-    return differences
-
-
 def compare(root, left_path, right_path):
     def records(path):
         campaign_path = Path(path)
@@ -194,7 +177,7 @@ def compare(root, left_path, right_path):
                       'differences': differences, 'left': left_summary, 'right': right_summary, 'paired_observability': paired})
     return {'left': Path(left_path).name, 'right': Path(right_path).name, 'matched_pairs': pairs,
             'compatible': all(p['compatible'] for p in pairs),
-            'note': 'Compare compatible matched pairs; model/provider/executable differences are intended comparison axes.'}
+            'note': 'Compare matched cases within one corpus and executable group; model configurations are separate comparison axes.'}
 
 
 def terminal(document):

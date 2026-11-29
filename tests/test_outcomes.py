@@ -67,3 +67,23 @@ class PersistedOutcomeTests(StorageFixture,unittest.TestCase):
         with patch('benchmark.evaluation.evaluate_copy', return_value=dict(current)) as evaluator:
             evaluate(self.root, run, directory, data, reference=metadata['reference'])
         self.assertEqual(evaluator.call_args.args[-1], metadata['reference'])
+
+    def test_report_compatibility_ignores_presentation_but_checks_common_limits(self):
+        from benchmark.reporting import compare, compatibility
+        context = self.context()
+        first = self.campaign(context, campaign_id='first')
+        second = self.campaign(context, campaign_id='second')
+        for link in read(second / 'campaign.json')['runs']:
+            run = linked_run(self.root, second, link)
+            metadata = read(run / 'metadata.json')
+            metadata['benchmark_fingerprint'] = 'presentation-only-change'
+            dump(run / 'metadata.json', metadata)
+        self.assertTrue(compare(self.root, first, second)['compatible'])
+        self.assertTrue(all(r['status'] == 'SUCCESS' for r in group_report(self.root, context['group'])['runs']))
+        a = report(self.root, linked_run(self.root, first, read(first / 'campaign.json')['runs'][0]))['run']
+        import copy
+        b = copy.deepcopy(a)
+        b['profile']['settings']['temperature'] = 0.9
+        self.assertEqual(compatibility(a, b), [])
+        b['profile']['settings']['agentMaxTurns'] = 99
+        self.assertEqual(compatibility(a, b), ['limits'])

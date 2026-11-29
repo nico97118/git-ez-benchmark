@@ -5,6 +5,7 @@ from .common import dump, read, redact
 from .storage import (configuration, digest, group_of, limits, linked_run, locate,
                       safe_path, validate)
 from .reporting import aggregate, run_record
+from .compatibility import reference_errors
 from . import metrics
 
 
@@ -47,33 +48,6 @@ def validate_matrix(campaign, cases):
     if campaign.get('comparative') and not complete:
         raise ValueError('Comparative campaign does not plan the complete corpus for each profile')
     return complete and campaign.get('comparative', False)
-
-
-def reference_errors(record, case, identity, config, corpus):
-    errors = []
-    if configuration(record['profile']) != {k:config[k] for k in ('provider','model','endpoint','network','settings')}:
-        errors.append('configuration differs from campaign')
-    if record.get('executable') and any(record['executable'].get(k) != identity['executable'][k] for k in ('version','sha256')):
-        errors.append('executable differs from group')
-    for key in ('scenario_fingerprint', 'evaluation_fingerprint', 'initial'):
-        if record.get(key) != case[key]:
-            errors.append(key + ' differs from corpus')
-    env = record.get('environment', {})
-    if env and any(env.get(k) != case['resolution_image'][k] for k in ('id','architecture','os')):
-        errors.append('resolution environment differs from corpus')
-    resolution = record.get('resolution')
-    if resolution and limits(record['scenario'], record['profile'], resolution.get('timeout_seconds')) != case['limits']:
-        errors.append('execution limits differ from corpus')
-    evaluation = record.get('evaluation')
-    if evaluation:
-        if any(evaluation.get(k) != expected for k, expected in (
-                ('evaluation_fingerprint', case['evaluation_fingerprint']),
-                ('evaluator_fingerprint', corpus['evaluation_revision']),
-                ('contract_fingerprint', corpus['evaluation_contract']))):
-            errors.append('evaluation revision differs from corpus')
-        if evaluation.get('environment', {}).get('id') != case['evaluation_image']['id']:
-            errors.append('evaluation image differs from corpus')
-    return errors
 
 
 def group_report(root, value):

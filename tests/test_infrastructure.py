@@ -253,7 +253,7 @@ class InfrastructureTests(unittest.TestCase):
         self.assertEqual(compatibility(a, b), [])
         b['evaluation_fingerprint'] = 'changed'
         b['profile']['settings']['seed'] = 2
-        self.assertEqual(set(compatibility(a, b)), {'evaluation_fingerprint', 'profile.settings'})
+        self.assertEqual(set(compatibility(a, b)), {'evaluation_fingerprint'})
 
     def test_report_denominators_include_missing(self):
         records = [{'status': 'SUCCESS'}, {'status': 'PROVIDER_ERROR'}, {'status': 'TIMEOUT'}]
