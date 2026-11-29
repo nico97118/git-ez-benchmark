@@ -4,13 +4,13 @@ from pathlib import Path
 from .common import read, inside
 from .storage import linked_run
 from . import metrics as audit_metrics
-from .evaluation import classify
+from .outcomes import OUTCOMES, classify, execution_status, evaluation_status, recorded_execution
 
-OUTCOMES = ['SUCCESS', 'RESOLUTION_FAILED', 'FUNCTIONAL_FAILURE', 'TIMEOUT', 'PROVIDER_ERROR', 'INFRASTRUCTURE_ERROR', 'EVALUATION_ERROR']
 
 
 def run_record(path):
     metadata = read(path / 'metadata.json')
+    stored_execution = recorded_execution(metadata)
     evaluation = None
     expected = metadata.get('evaluation_fingerprint')
     for candidate in sorted((path / 'evaluations').glob('*/evaluation.json')):
@@ -31,16 +31,16 @@ def run_record(path):
     if (path / 'latest-audit.json').exists():
         pointer = read(path / 'latest-audit.json')
         metadata.setdefault('resolution', {})['audit'] = read(inside(path / 'audit-imports', pointer['id']) / 'audit.json')
-    metadata['status'] = evaluation['status'] if evaluation else metadata.get('status', 'INFRASTRUCTURE_ERROR')
+    metadata['evaluation_status'] = evaluation_status(evaluation)
     from .audit import consistency
     if metadata.get('resolution', {}).get('audit'):
         observed = metadata['resolution']['audit']
         observed['consistency_diagnostics'] = consistency(observed, metadata['resolution'], (evaluation or {}).get('git_state'), metadata['operation'],
                                                          audit_metrics.integration_complete(metadata) if evaluation and not evaluation.get('error') else None, metadata['profile'])
-    # Derive reporting status without rewriting an historical evaluation record.
-    if metadata.get('resolution') and metadata.get('status') != 'INFRASTRUCTURE_ERROR':
-        metadata['original_status'] = metadata['status']
-        metadata['status'] = classify(metadata['resolution'], evaluation)
+    metadata['original_status'] = metadata.get('status')
+    resolution = metadata.get('resolution', {'exit_code': 125})
+    metadata['execution_status'] = execution_status(resolution, stored_execution)
+    metadata['status'] = classify(resolution, evaluation, stored_execution)
     return metadata
 
 
@@ -53,7 +53,7 @@ def aggregate(records, planned):
     evaluable, functional = 0, 0
     for r in records:
         e = r.get('evaluation')
-        if not e or e.get('error'):
+        if r['status'] == 'INFRASTRUCTURE_ERROR' or not e or e.get('error'):
             continue
         mandatory = [c for c in e['checks'] if c.get('mandatory', True)]
         if any(c['status'] in {'ERROR', 'SKIPPED'} for c in mandatory):

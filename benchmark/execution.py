@@ -226,10 +226,12 @@ def _run(root, directory, data, op, profile, campaign=None, timeout=None, output
         metadata['status'] = classify(resolution, None)
     except KeyboardInterrupt:
         metadata['status'] = 'INFRASTRUCTURE_ERROR'
+        metadata['execution_error'] = 'Interrupted by user'
         dump(output / 'error.json', {'error': 'Interrupted by user; partial repository retained'})
         raise
     except Exception as error:
         metadata['status'] = 'INFRASTRUCTURE_ERROR'
+        metadata['execution_error'] = redact(str(error), secrets)
         dump(output / 'error.json', {'error': redact(str(error), secrets)})
     finally:
         try:
@@ -262,14 +264,18 @@ def _run(root, directory, data, op, profile, campaign=None, timeout=None, output
                 except Exception as error:
                     shutil.rmtree(repo)
                     metadata['status'] = 'INFRASTRUCTURE_ERROR'
+                    metadata['execution_error'] = redact(str(error), secrets)
                     dump(output / 'error.json', {'error': redact(str(error), secrets)})
                 if repo.exists():
                     shutil.move(str(repo), output / 'repository')
         finally:
+            from .outcomes import execution_status, recorded_execution
+            metadata['execution_status'] = execution_status(resolution or {'exit_code': 125}, recorded_execution(metadata))
             dump(output / 'metadata.json', redact(metadata, secrets))
     if metadata['status'] not in {'INFRASTRUCTURE_ERROR'} and (output / 'repository').exists():
         from .evaluation import evaluate
         evaluation = evaluate(root, output, directory, data)
+        metadata['evaluation_status'] = evaluation['evaluation_status']
         metadata['status'] = evaluation['status']
         dump(output / 'metadata.json', redact(metadata, secrets))
     return output
@@ -288,7 +294,8 @@ def run(root, directory, data, op, profile, campaign=None, timeout=None, *, cont
             dump(output / 'metadata.json', redact({'schema_version': 1, 'id': output.name, 'scenario': data,
                  'operation': op, 'profile': profile, 'initial': {}, 'created': now(), 'isolated': True,
                  'scenario_fingerprint': fingerprint(directory), 'evaluation_fingerprint': fingerprint(Path(directory) / 'evaluation'),
-                 'environment': {}, 'executable': {}, 'status': 'INFRASTRUCTURE_ERROR'}))
+                 'environment': {}, 'executable': {}, 'status': 'INFRASTRUCTURE_ERROR',
+                 'execution_status': 'INFRASTRUCTURE_ERROR', 'execution_error': redact(str(error))}))
             dump(output / 'error.json', {'error': redact(str(error))})
             return output
         row = {'scenario': data['id'], 'difficulty': data['difficulty'], 'operation': op['id'],

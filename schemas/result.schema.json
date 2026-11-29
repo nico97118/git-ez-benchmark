@@ -233,6 +233,25 @@
     },
     "evaluation_revision": {
       "type": "string"
+    },
+    "execution_status": {
+      "enum": [
+        "COMPLETED",
+        "RESOLUTION_FAILED",
+        "TIMEOUT",
+        "PROVIDER_ERROR",
+        "INFRASTRUCTURE_ERROR"
+      ]
+    },
+    "execution_error": {
+      "type": "string"
+    },
+    "evaluation_status": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "ERROR"
+      ]
     }
   },
   "required": [

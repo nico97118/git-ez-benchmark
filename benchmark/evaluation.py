@@ -7,6 +7,7 @@ import jsonschema
 from .common import dump, fingerprint, identifier, inside, now, read, redact
 from .execution import DEFAULT_IMAGE, Docker, inspect_repository
 from .storage import evaluation_revision
+from .outcomes import classify, evaluation_status, recorded_execution
 
 
 def check(check_id, category, description, condition, diagnostic=''):
@@ -26,38 +27,6 @@ def parse_checks(root, output):
     if not any(c['category'] == 'functional' and c.get('mandatory', True) and c['status'] != 'SKIPPED' for c in checks):
         raise ValueError('Evaluation requires at least one mandatory functional check')
     return checks
-
-
-def classify(resolution, evaluation):
-    if resolution.get('cleanup_error'):
-        return 'INFRASTRUCTURE_ERROR'
-    if resolution.get('timeout'):
-        return 'TIMEOUT'
-    if resolution.get('exit_code') in {125, 126, 127}:
-        return 'INFRASTRUCTURE_ERROR'
-    # Only validated, consistent public attribution refines an external failure.
-    from .metrics import failure_origin
-    origin = failure_origin(resolution)
-    if resolution.get('exit_code') != 0 and origin in {'configuration', 'internal'}:
-        return 'INFRASTRUCTURE_ERROR'
-    if resolution.get('exit_code') != 0 and origin == 'provider':
-        return 'PROVIDER_ERROR'
-    if resolution.get('provider_error') is True:
-        return 'PROVIDER_ERROR'
-    if resolution.get('exit_code') != 0:
-        return 'RESOLUTION_FAILED'
-    if evaluation is None:
-        return 'EVALUATION_ERROR'
-    mandatory = [c for c in evaluation['checks'] if c.get('mandatory', True)]
-    if evaluation.get('error') or any(c['status'] in {'ERROR', 'SKIPPED'} for c in mandatory):
-        return 'EVALUATION_ERROR'
-    if any(c['category'] == 'git' and c['status'] != 'PASS' for c in mandatory):
-        return 'RESOLUTION_FAILED'
-    if any(c['status'] == 'FAIL' for c in mandatory):
-        return 'FUNCTIONAL_FAILURE'
-    if not any(c['category'] == 'functional' for c in mandatory):
-        return 'EVALUATION_ERROR'
-    return 'SUCCESS'
 
 
 def git_checks(docker, repo, initial, op, expectations):
@@ -141,7 +110,8 @@ def evaluate(root, output, directory, data):
                                                         integration_complete({'evaluation': result}) if not result.get('error') else None, metadata['profile'])
     if resolution.get('audit'):
         resolution['audit']['consistency_diagnostics'] = result['audit_consistency_diagnostics']
-    result['status'] = classify(resolution, result)
+    result['evaluation_status'] = evaluation_status(result)
+    result['status'] = classify(resolution, result, recorded_execution(metadata))
     result['id'] = record.name
     result['scenario_fingerprint'] = fingerprint(directory)
     result['original_scenario_fingerprint'] = metadata['scenario_fingerprint']

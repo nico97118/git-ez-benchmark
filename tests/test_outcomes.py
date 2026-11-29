@@ -1,0 +1,42 @@
+"""Outcome invariants independent of Docker and provider implementations."""
+import unittest
+from unittest.mock import patch
+from test_storage import StorageFixture
+from benchmark.common import dump, read
+from benchmark.storage import linked_run
+from benchmark.outcomes import classify, execution_status, evaluation_status
+from benchmark.reporting import report
+from benchmark.comparison import group_report
+
+
+class OutcomePolicyTests(unittest.TestCase):
+    def test_successful_checks_do_not_erase_execution_failures(self):
+        evaluation={'checks':[{'category':'functional','status':'PASS'}]}
+        self.assertEqual(evaluation_status(evaluation),'PASS')
+        self.assertEqual(classify({'exit_code':0},evaluation,'INFRASTRUCTURE_ERROR'),'INFRASTRUCTURE_ERROR')
+        self.assertEqual(classify({'exit_code':1,'provider_error':True},evaluation),'PROVIDER_ERROR')
+        self.assertEqual(classify({'exit_code':0,'timeout':True},evaluation),'TIMEOUT')
+        self.assertEqual(execution_status({'exit_code':0}),'COMPLETED')
+        self.assertEqual(classify({'exit_code':0},None),'EVALUATION_ERROR')
+
+
+class PersistedOutcomeTests(StorageFixture,unittest.TestCase):
+    def test_legacy_and_new_infrastructure_failures_survive_all_reports(self):
+        context=self.context();path=self.campaign(context)
+        for link in read(path/'campaign.json')['runs'][:2]:
+            run=linked_run(self.root,path,link)
+            metadata=read(run/'metadata.json');metadata['status']='INFRASTRUCTURE_ERROR'
+            metadata['execution_error']='Binary changed after execution'
+            if link['matrix_index']==1:
+                metadata['execution_status']='INFRASTRUCTURE_ERROR'
+            dump(run/'metadata.json',metadata)
+            original=(run/'metadata.json').read_bytes()
+            view=report(self.root,run)['run']
+            self.assertEqual(view['status'],'INFRASTRUCTURE_ERROR')
+            self.assertEqual(view['evaluation_status'],'PASS')
+            self.assertEqual((run/'metadata.json').read_bytes(),original)
+        comparison=group_report(self.root,context['group'])
+        self.assertEqual([r['status'] for r in comparison['runs'][:2]],['INFRASTRUCTURE_ERROR']*2)
+        summary=report(self.root,path)['summary']
+        self.assertEqual(summary['outcomes']['INFRASTRUCTURE_ERROR'],2)
+        self.assertEqual(summary['functional_success_among_evaluable']['denominator'],10)
