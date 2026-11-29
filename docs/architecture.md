@@ -94,3 +94,11 @@ scenario-operation and use an `individual` reference scope. They cannot
 contribute to global comparison KPIs, even if that reference has only one case.
 Selecting an individual scenario validates its own definition without requiring
 unrelated scenarios or toolchains to be usable.
+
+`contracts.py` versions execution and evaluation behavior; complete source hashes
+remain diagnostic provenance. `outcomes.py` is the single classification policy
+for process facts and mandatory evaluation checks. `compatibility.py` owns group
+integrity, matrix eligibility and comparison conditions for both report paths.
+`comparison.py` builds the public comparison data; `html_report.py` renders its
+sections with inline styling from `report_style.py`. Neither report path invokes
+Docker, an evaluator or a provider.

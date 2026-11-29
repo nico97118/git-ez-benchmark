@@ -179,3 +179,58 @@ and server, not separately discoverable effective parameters.
    resolve compatibility warnings before drawing conclusions. Report end-to-end
    and evaluable-functional denominators together, along with all reliability
    failures, durations and unavailable metrics. Re-evaluation needs no further model call.
+
+## Design consolidation — 2026-11-29
+
+The follow-up addresses the design review in dependency order:
+
+1. Execution facts, evaluation observations and combined outcomes have one policy.
+   New records persist the first two separately. A successful test run cannot
+   promote an infrastructure failure to success; legacy infrastructure failures
+   are preserved conservatively. Partial checks remain available for diagnosis.
+2. The first evaluation is pinned to preflight. Explicit re-evaluation appends a
+   current evaluation without imposing the old engine revision. Historical
+   comparisons continue selecting the matching original evaluation revision.
+   The latest matching pointer takes precedence over random identifier ordering.
+3. Both comparison paths use one reference policy and validate observations against
+   their group, including identical drift on both campaign sides. Model parameters
+   identify separate configurations; common limits remain comparison conditions.
+4. Corpus schema 2 separates behavioral contract versions from source provenance.
+   Host Git version is still captured per run but does not split equivalent native
+   initial states. Container Git versions, commits/refs/configuration, executable
+   identity, scenario/test bytes, schemas, images and common limits remain pinned.
+   Schema 1 groups retain their original identities and remain readable.
+5. Individual runs prepare only the requested scenario-operation, have an explicit
+   individual reference scope and cannot enter global KPIs. Selecting a scenario
+   validates that definition without requiring unrelated scenarios to be usable.
+   Preflight now lives separately from allocation and safe result lookup.
+6. Offline HTML generation has distinct section functions and a separate inline
+   stylesheet. The comparison JSON schema validates nested configurations,
+   summaries, cases, run outcomes, failed checks and provenance entries.
+
+No new execution backend, service, framework or dependency was introduced.
+No changes were made to git-ez-go. Contract versions require a deliberate bump
+when engine behavior changes; source hashes remain available to audit that
+maintenance decision. Historical groups are not automatically relabelled or
+merged into the new contract. These changes improve experimental consistency;
+they do not establish statistical model rankings or broaden the synthetic corpus.
+
+Final validation of the consolidation:
+
+```sh
+BENCH_DOCKER_TESTS=1 BENCH_POLYGLOT_TESTS=1 \
+BENCH_AUDIT_BINARY="$PWD/local/audit-qualification/bin/git-ez-linux-arm64" \
+.venv/bin/python -m unittest discover -s tests -v
+./bench qualify --all
+```
+
+All **77 tests passed, without skips**, in 165.164 seconds on the final code.
+The actual git-ez-go binary was exercised only against a scripted local HTTP
+endpoint. All **17 scenarios, 33 operations and 119 reference/negative controls**
+passed qualification. No real model or paid API was invoked.
+
+The retained schema 1 real-model group was regenerated offline successfully:
+11 comparable executions, one excluded standalone trial, no reference mismatch.
+Original resolution/evaluation records and repositories were retained; no further
+legacy migration or deletion was performed. Source hashes, image/binary identities
+and Docker's isolation limitations remain relevant when interpreting results.
