@@ -87,7 +87,8 @@ def evaluate_copy(root, repo, directory, data, op, initial, reference=None):
     return result
 
 
-def evaluate(root, output, directory, data):
+def evaluate(root, output, directory, data, *, reference=None):
+    """Append a current evaluation; only the initial runner supplies a pinned reference."""
     output = Path(output)
     metadata = read(output / 'metadata.json')
     evaluations = output / 'evaluations'
@@ -98,7 +99,6 @@ def evaluate(root, output, directory, data):
     with tempfile.TemporaryDirectory(prefix='ez-evaluation-') as temporary:
         repo = Path(temporary) / 'repository'
         shutil.copytree(output / 'repository', repo, symlinks=True)
-        reference = metadata.get('reference') if fingerprint(directory) == metadata['scenario_fingerprint'] else None
         result = evaluate_copy(root, repo, directory, data, metadata['operation'], metadata['initial'], reference)
     resolution = read(output / 'resolution.json') if (output / 'resolution.json').exists() else {'exit_code': 125}
     if (output / 'latest-audit.json').exists():

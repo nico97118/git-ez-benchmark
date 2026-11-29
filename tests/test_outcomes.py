@@ -40,3 +40,30 @@ class PersistedOutcomeTests(StorageFixture,unittest.TestCase):
         summary=report(self.root,path)['summary']
         self.assertEqual(summary['outcomes']['INFRASTRUCTURE_ERROR'],2)
         self.assertEqual(summary['functional_success_among_evaluable']['denominator'],10)
+
+    def test_reevaluation_is_append_only_and_does_not_reuse_old_preflight(self):
+        from benchmark.evaluation import evaluate
+        context = self.context()
+        campaign = self.campaign(context)
+        run = linked_run(self.root, campaign, read(campaign / 'campaign.json')['runs'][0])
+        metadata = read(run / 'metadata.json')
+        directory, data = next((p, d) for p, d in __import__('benchmark.scenarios', fromlist=['discover']).discover(self.root)
+                               if d['id'] == metadata['scenario']['id'])
+        original = (run / 'metadata.json').read_bytes()
+        old_evaluation = (run / 'evaluations/evaluation-1/evaluation.json').read_bytes()
+        current = read(run / 'evaluations/evaluation-1/evaluation.json')
+        current['evaluator_fingerprint'] = 'f' * 64
+        current['created'] = '2026-11-29T12:00:00Z'
+        with patch('benchmark.evaluation.evaluate_copy', return_value=current) as evaluator:
+            result = evaluate(self.root, run, directory, data)
+        self.assertIsNone(evaluator.call_args.args[-1])
+        self.assertEqual(result['status'], 'SUCCESS')
+        self.assertEqual((run / 'metadata.json').read_bytes(), original)
+        self.assertEqual((run / 'evaluations/evaluation-1/evaluation.json').read_bytes(), old_evaluation)
+        self.assertNotEqual(read(run / 'latest-evaluation.json')['id'], 'evaluation-1')
+        # The original comparison keeps its original evaluator revision.
+        self.assertEqual(report(self.root, run)['run']['evaluation']['evaluator_fingerprint'],
+                         context['corpus']['evaluation_revision'])
+        with patch('benchmark.evaluation.evaluate_copy', return_value=dict(current)) as evaluator:
+            evaluate(self.root, run, directory, data, reference=metadata['reference'])
+        self.assertEqual(evaluator.call_args.args[-1], metadata['reference'])

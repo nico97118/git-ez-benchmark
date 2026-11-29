@@ -13,7 +13,9 @@ def run_record(path):
     stored_execution = recorded_execution(metadata)
     evaluation = None
     expected = metadata.get('evaluation_fingerprint')
-    for candidate in sorted((path / 'evaluations').glob('*/evaluation.json')):
+    candidates = []
+    latest = read(path / 'latest-evaluation.json').get('id') if (path / 'latest-evaluation.json').exists() else None
+    for candidate in (path / 'evaluations').glob('*/evaluation.json'):
         if candidate.is_symlink() or candidate.parent.is_symlink():
             raise ValueError('Symlink evaluation record')
         record = read(candidate)
@@ -23,7 +25,9 @@ def run_record(path):
             continue
         if metadata.get('evaluation_revision') and record.get('evaluator_fingerprint') != metadata['evaluation_revision']:
             continue
-        evaluation = record
+        candidates.append((candidate.parent.name == latest, record.get('created', ''), candidate.parent.name, record))
+    if candidates:
+        evaluation = max(candidates, key=lambda item: item[:3])[3]
     if not expected and (path / 'latest-evaluation.json').exists():
         latest = read(path / 'latest-evaluation.json')
         evaluation = read(inside(path / 'evaluations', latest['id']) / 'evaluation.json')

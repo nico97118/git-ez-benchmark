@@ -274,7 +274,7 @@ def _run(root, directory, data, op, profile, campaign=None, timeout=None, output
             dump(output / 'metadata.json', redact(metadata, secrets))
     if metadata['status'] not in {'INFRASTRUCTURE_ERROR'} and (output / 'repository').exists():
         from .evaluation import evaluate
-        evaluation = evaluate(root, output, directory, data)
+        evaluation = evaluate(root, output, directory, data, reference=reference)
         metadata['evaluation_status'] = evaluation['evaluation_status']
         metadata['status'] = evaluation['status']
         dump(output / 'metadata.json', redact(metadata, secrets))

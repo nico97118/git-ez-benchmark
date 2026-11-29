@@ -107,3 +107,15 @@ an arbitrary quality score. For unambiguous model comparisons, use one profile
 per campaign or filter designs to a consistent matched cohort; mixed-profile
 campaigns remain useful for grouped reports, and compatibility checks are
 conservative across all runs of each matched pair.
+
+Execution and evaluation are separate observations. `execution_status` records
+whether the process completed, timed out or failed; `evaluation_status` describes
+the mandatory checks. The final `status` combines both. A successful evaluation
+cannot erase a recorded infrastructure failure, including a failure detected
+while preserving the repository.
+
+`bench evaluate` appends an evaluation using the current tests and evaluator,
+without reusing the original preflight constraint or changing resolution metadata.
+The initial automatic evaluation remains pinned to its preflight. Comparisons
+select an evaluation matching the original scenario, tests and evaluator revision;
+a newer evaluation does not silently change a historical comparison.
