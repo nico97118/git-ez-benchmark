@@ -180,7 +180,8 @@ def _run(root, directory, data, op, profile, campaign=None, timeout=None, output
         docker.image = metadata['environment']['id']
         executable, binary = binary_metadata(profile['executable'], metadata['environment']['architecture'])
         if reference:
-            if initial != reference['initial'] or fingerprint(directory) != reference['scenario_fingerprint']:
+            from .contracts import initial_identity
+            if initial_identity(initial) != initial_identity(reference['initial']) or fingerprint(directory) != reference['scenario_fingerprint']:
                 raise ValueError('Prepared repository or scenario changed since preflight')
             if any(metadata['environment'].get(k) != reference['resolution_image'][k] for k in ('id', 'architecture', 'os')):
                 raise ValueError('Resolution image changed since preflight')

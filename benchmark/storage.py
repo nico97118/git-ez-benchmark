@@ -6,20 +6,16 @@ import re
 import tempfile
 import jsonschema
 from pathlib import Path
-from .common import dump, fingerprint, identifier, inside, read, redact, sha256
+from .common import dump, fingerprint, identifier, inside, read, redact
+
+from .contracts import evaluation_revision, initial_identity
+from . import contracts
 
 COMMON_SETTINGS = ('agentMaxTurns', 'agentMaxToolCalls')
 
 
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()).hexdigest()
-
-
-def evaluation_revision(root):
-    # Presentation modules deliberately do not participate in this identity.
-    package = Path(__file__).parent
-    return digest({'contract': fingerprint(Path(root) / 'schemas/evaluation.schema.json'),
-                   'sources': {name: sha256(package / name) for name in ('evaluation.py', 'workspace.py', 'execution.py', 'common.py', 'scenarios.py')}})
 
 
 def configuration(profile):
@@ -187,7 +183,7 @@ def preflight(root, profiles, timeout=None, fallback=None):
                           'language': data['language'], 'conflict_expected': data['expectations']['conflict_expected'],
                           'operation': op, 'scenario_fingerprint': fingerprint(directory),
                           'evaluation_fingerprint': fingerprint(Path(directory) / 'evaluation'),
-                          'initial': initial, 'limits': reference_limits,
+                          'initial': initial_identity(initial), 'limits': reference_limits,
                           'resolution_image': resolution_image, 'evaluation_image': evaluation_image})
     binaries = {}
     for name, profile in profiles.items():
@@ -204,7 +200,7 @@ def preflight(root, profiles, timeout=None, fallback=None):
     identities = {(b['version'], b['sha256']) for b in binaries.values()}
     if len(identities) != 1:
         raise ValueError('One campaign must use a single git-ez version and binary; launch versions separately')
-    corpus = {'schema_version': 1, 'evaluation_revision': evaluation_revision(root),
+    corpus = {'schema_version': 2, 'execution_contract': contracts.EXECUTION_VERSION, 'evaluation_revision': evaluation_revision(root),
               'evaluation_contract': fingerprint(Path(root) / 'schemas/evaluation.schema.json'), 'cases': cases}
     group = register(root, corpus, next(iter(binaries.values())))
     return {'group': group, 'corpus': corpus, 'binaries': binaries}

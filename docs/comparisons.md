@@ -60,8 +60,10 @@ collisions or modified manifests are rejected. Schemas live in
 The reference contains the entire discovered corpus, operations, scenario and
 evaluation fingerprints, deterministic initial Git states, shared limits, actual
 resolution/evaluation image identities, architecture and Git versions. It also
-includes an execution/evaluation revision derived from the relevant engine
-sources and evaluation contract. Rendering/report modules are excluded. Thus
+includes explicit versioned execution/evaluation contracts and the evaluation
+schema fingerprint. Engine source hashes remain provenance in each run; comments
+and formatting do not change experiment identity. The preparing host Git version
+is provenance too; container Git versions remain part of the reference. Thus
 changing a timeout, tool budget, image, test or execution semantics creates a
 new reference; changing chart styling does not.
 
@@ -166,3 +168,13 @@ The image/dependency limitations documented in the corpus guide still apply.
 The current backend is sequential; concurrent writers to one group are not a
 supported execution mode. The first report version has no custom output directory,
 web service, database, remote fetching or cross-group override.
+
+
+Corpus schema 2 uses behavioral contract versions in `benchmark/contracts.py`.
+Changes to preparation, isolation, git-ez invocation or observation semantics must
+increment `EXECUTION_VERSION`; changes to check interpretation must increment
+`EVALUATION_VERSION`. Scenario/test content, evaluation schemas, pinned images
+and common limits remain independently fingerprinted. Source hashes are recorded
+for diagnosis, not used as a substitute for this versioning discipline.
+Schema 1 historical groups remain readable under their original identities;
+no historical groups are merged or relabelled automatically.

@@ -93,13 +93,23 @@ class StorageTests(StorageFixture, unittest.TestCase):
         self.assertNotEqual(a['group'], self.context()['group'])
 
     def test_execution_semantics_change_creates_a_new_reference(self):
-        from benchmark.storage import sha256
         original = self.context()
-        def changed(path):
-            return 'f'*64 if Path(path).name == 'execution.py' else sha256(path)
-        with patch('benchmark.storage.sha256', side_effect=changed):
+        with patch('benchmark.contracts.EXECUTION_VERSION', 2):
             revised = self.context()
         self.assertNotEqual(original['group'].parent, revised['group'].parent)
+        with patch('benchmark.contracts.EVALUATION_VERSION', 2):
+            evaluated = self.context()
+        self.assertNotEqual(original['group'].parent, evaluated['group'].parent)
+
+    def test_host_git_version_is_provenance_not_corpus_identity(self):
+        from benchmark.workspace import state
+        original = self.context()
+        def another_host(repo):
+            return state(repo) | {'git_version': 'git version another-host'}
+        with patch('benchmark.workspace.state', side_effect=another_host):
+            revised = self.context()
+        self.assertEqual(original['group'], revised['group'])
+        self.assertNotIn('git_version', original['corpus']['cases'][0]['initial'])
 
     def test_limits_checked_before_version_probe(self):
         bad = copy.deepcopy(self.profiles); bad['b']['settings']['agentMaxTurns'] = 99

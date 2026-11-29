@@ -1,5 +1,6 @@
 """Shared comparison policy: common experiment conditions, separate model settings."""
 from .storage import configuration, limits
+from .contracts import initial_identity
 
 
 def conditions(record):
@@ -7,6 +8,7 @@ def conditions(record):
     environment = record.get('environment') or {}
     profile = record.get('profile') or {}
     values = {key: record.get(key) for key in ('scenario_fingerprint', 'initial', 'operation')}
+    values['initial'] = initial_identity(values['initial']) if values['initial'] is not None else None
     values.update({
         'evaluation_fingerprint': evaluation.get('evaluation_fingerprint', record.get('evaluation_fingerprint')),
         'evaluation_revision': evaluation.get('evaluator_fingerprint', record.get('evaluation_revision')),
@@ -29,6 +31,7 @@ def compatibility(left, right):
 def reference_errors(record, case, identity, config, corpus):
     actual = conditions(record)
     expected = {key: case[key] for key in ('scenario_fingerprint', 'evaluation_fingerprint', 'initial', 'operation', 'limits')}
+    expected['initial'] = initial_identity(expected['initial'])
     expected.update({
         'executable': identity['executable'],
         'evaluation_revision': corpus['evaluation_revision'],
