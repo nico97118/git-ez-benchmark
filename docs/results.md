@@ -1,5 +1,8 @@
 # Campaigns, reports and results
 
+See [grouped storage and model comparisons](comparisons.md) for the current
+layout, automatic N-model report and legacy migration commands.
+
 Campaign schema version 1 is in `schemas/campaign.schema.json`.
 `campaigns/example.yaml` selects all current scenarios, their supported merge and
 rebase operations, one named profile and three repetitions: **99 executions**.
@@ -27,9 +30,10 @@ Each campaign stores its complete public definition, selected profiles, expanded
 matrix and run links in `campaign.json`, then a `summary.json` snapshot at completion. `report` recomputes the latest
 evaluation state; the original snapshot is retained.
 The matrix is persisted before execution. Ctrl-C may leave missing matrix slots;
-they remain explicit denominator entries. Runs are independent top-level
-`results/run-*/` directories, linked by campaign ID. This avoids duplicating
-repositories and lets single runs and campaign runs use the same commands.
+they remain explicit denominator entries. Runs live inside their campaign under the corpus/git-ez group. A shared safe
+lookup resolves their IDs for the same inspection and re-evaluation commands.
+The matrix and run links are published before each execution, preserving
+interrupted and missing slots.
 
 A run contains:
 

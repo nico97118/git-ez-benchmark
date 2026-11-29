@@ -21,6 +21,8 @@ cp profiles.example.yaml profiles.local.yaml
 # The following commands explicitly invoke the selected model:
 ./bench run 004 --operation rebase --profile local-qwen
 ./bench campaign campaigns/example.yaml
+./bench groups
+./bench report CORPUS_PATH/GIT_EZ_GROUP # offline JSON + HTML comparison
 ./bench report RUN_ID --json
 ./bench evaluate RUN_ID               # offline re-evaluation, no model calls
 ```
@@ -38,18 +40,22 @@ See [installation and profiles](docs/installation.md).
 ./bench compare CAMPAIGN_A CAMPAIGN_B
 ```
 
-Runs are stored under ignored `results/run-*/`; `repository/` remains inspectable
-with native Git. Each evaluation creates a new `evaluations/evaluation-*/` record.
-Campaigns reference run IDs and retain their complete planned matrix, including
-missing executions. No automatic retry or publication occurs.
+Results are grouped under ignored `results/corpus-*/git-ez-*/campaigns/` by
+corpus reference and exact git-ez version/binary. Each campaign retains its plan
+and native repositories. The group report compares every eligible model and
+configuration, including different models accessed through OpenRouter. Missing
+executions and all failure categories stay visible. Evaluation and audit records
+remain append-only. No automatic retry or publication occurs.
 
 - [Architecture and isolation](docs/architecture.md)
 - [Installation, provider profiles and troubleshooting](docs/installation.md)
 - [Scenario corpus: languages, difficulty and conflict patterns](docs/corpus.md)
 - [Adding and qualifying scenarios](docs/scenarios.md)
-- [Campaigns, results and comparisons](docs/results.md)
+- [Model comparisons, grouped storage and legacy migration](docs/comparisons.md)
+- [Campaigns and result details](docs/results.md)
 - [Audit metrics, coverage and historical reimport](docs/audit-observability.md)
 - [First real model smoke campaign](docs/first-audit-campaign.md)
+- [Grouped storage and comparison implementation report](docs/storage-comparison-report.md)
 - [Audit integration report](docs/audit-integration-report.md)
 - [Initial implementation report](docs/implementation-report.md)
 
