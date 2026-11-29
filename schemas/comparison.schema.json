@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "group-comparison"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "corpus_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "executable": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "version",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "configurations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "campaigns": {
+      "type": "array"
+    },
+    "excluded_campaigns": {
+      "type": "array"
+    },
+    "runs": {
+      "type": "array"
+    },
+    "inputs": {
+      "type": "array"
+    },
+    "model_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "configuration_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "interpretation": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "id",
+    "corpus_id",
+    "executable",
+    "configurations",
+    "cases",
+    "campaigns",
+    "excluded_campaigns",
+    "runs",
+    "inputs",
+    "model_count",
+    "configuration_count",
+    "interpretation"
+  ],
+  "additionalProperties": false
+}

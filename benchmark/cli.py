@@ -122,9 +122,12 @@ def main(argv=None):
             from .reporting import report, terminal
             output = locate(root, args.result)
             if (output / 'group.json').is_file():
-                raise ValueError('Select a run or campaign for its individual report')
-            document = report(root, output, args.group_by)
-            print(json.dumps(document, indent=2) if args.json else terminal(document))
+                from .comparison import generate
+                group, document = generate(root, output)
+                print(json.dumps(document, indent=2) if args.json else f'{document["model_count"]} models, {document["configuration_count"]} configurations\n{group / "report.html"}\n{group / "report.json"}')
+            else:
+                document = report(root, output, args.group_by)
+                print(json.dumps(document, indent=2) if args.json else terminal(document))
         elif args.command == 'groups':
             from .storage import result_directories
             for output in result_directories(root):
