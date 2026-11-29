@@ -19,7 +19,7 @@ def evaluation_revision(root):
     # Presentation modules deliberately do not participate in this identity.
     package = Path(__file__).parent
     return digest({'contract': fingerprint(Path(root) / 'schemas/evaluation.schema.json'),
-                   'sources': {name: sha256(package / name) for name in ('evaluation.py', 'workspace.py')}})
+                   'sources': {name: sha256(package / name) for name in ('evaluation.py', 'workspace.py', 'execution.py', 'common.py', 'scenarios.py')}})
 
 
 def configuration(profile):

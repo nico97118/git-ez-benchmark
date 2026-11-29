@@ -92,6 +92,15 @@ class StorageTests(StorageFixture, unittest.TestCase):
         self.binary.write_text('#!/bin/sh\nexit 1\n')
         self.assertNotEqual(a['group'], self.context()['group'])
 
+    def test_execution_semantics_change_creates_a_new_reference(self):
+        from benchmark.storage import sha256
+        original = self.context()
+        def changed(path):
+            return 'f'*64 if Path(path).name == 'execution.py' else sha256(path)
+        with patch('benchmark.storage.sha256', side_effect=changed):
+            revised = self.context()
+        self.assertNotEqual(original['group'].parent, revised['group'].parent)
+
     def test_limits_checked_before_version_probe(self):
         bad = copy.deepcopy(self.profiles); bad['b']['settings']['agentMaxTurns'] = 99
         with patch('benchmark.execution.Docker.inspect') as inspect:
