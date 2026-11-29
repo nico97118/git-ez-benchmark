@@ -12,6 +12,7 @@ resolution and evaluation run in separate containers.
 ```sh
 scripts/bootstrap.sh
 scripts/build-image.sh
+scripts/build-image.sh --polyglot      # additional web/JVM/Go/PHP/C# toolchains
 cp profiles.example.yaml profiles.local.yaml
 # Edit executable paths and model settings in the ignored local profile file.
 ./bench list
@@ -57,6 +58,8 @@ Infrastructure tests require no real credentials or model server:
 ```sh
 .venv/bin/python -m unittest discover -s tests -v
 BENCH_DOCKER_TESTS=1 .venv/bin/python -m unittest discover -s tests -v
+# With the optional image built, also verify its resolution isolation:
+BENCH_DOCKER_TESTS=1 BENCH_POLYGLOT_TESTS=1 .venv/bin/python -m unittest discover -s tests -v
 ```
 
 Docker is a practical local isolation boundary, not absolute protection against

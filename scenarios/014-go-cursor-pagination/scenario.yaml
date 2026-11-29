@@ -1,0 +1,45 @@
+schema_version: 1
+id: 014-go-cursor-pagination
+name: Cursor pagination and archived item filtering
+description: A Go repository introduces stable cursor pagination while a feature branch
+  filters archived records. The page limit must apply to visible records after both
+  cursor selection and filtering, and callers must retain their input slice.
+difficulty: 3
+language: go
+tags:
+- synthetic
+- production-inspired
+- mixed-purpose-commits
+- pagination
+- api-migration
+- filtering
+repository:
+  type: generated
+  setup: setup.sh
+  network: false
+operations:
+- id: merge
+  type: merge
+  checkout: feature
+  target: main
+- id: rebase
+  type: rebase
+  checkout: feature
+  target: main
+expectations:
+  conflict_expected: true
+  clean_worktree: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  reference: evaluation/reference.sh
+  negative_controls:
+  - ours
+  - theirs
+  - id: drop-archive-filter
+    script: evaluation/drop-archive-filter.sh
+timeouts:
+  resolution: 300
+  evaluation: 90
+  preparation: 60
+environment:
+  image: git-ez-benchmark:polyglot-1

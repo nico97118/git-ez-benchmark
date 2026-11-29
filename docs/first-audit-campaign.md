@@ -10,6 +10,7 @@ From the benchmark checkout, with a Go toolchain satisfying the pinned source:
 ```sh
 scripts/bootstrap.sh
 scripts/build-image.sh
+scripts/build-image.sh --polyglot
 mkdir -p local
 # Independent clone: never change the maintainer's existing git-ez-go checkout.
 git clone https://github.com/nico97118/git-ez-go.git local/git-ez-go-source
@@ -87,7 +88,7 @@ PY
 ./bench campaign local/corpus-remote.yaml --dry-run
 ```
 
-Each selects **19** supported scenario-operation pairs, one repetition, one
+Each selects **33** supported scenario-operation pairs, one repetition, one
 profile. The local corpus invocation is:
 
 ```sh

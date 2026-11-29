@@ -1,0 +1,47 @@
+schema_version: 1
+id: 013-html-jinja-catalog
+name: Escaped catalog templates and stock controls
+description: A catalog template is split into reusable Jinja2 macros while HTML escaping
+  is enabled. A concurrent merchandising change adds stock-aware buttons and an optional
+  promotion banner to the original inline markup.
+difficulty: 3
+language: html-jinja2
+tags:
+- synthetic
+- production-inspired
+- mixed-purpose-commits
+- html
+- jinja2
+- templates
+- escaping
+- cross-file
+repository:
+  type: generated
+  setup: setup.sh
+  network: false
+operations:
+- id: merge
+  type: merge
+  checkout: feature
+  target: main
+- id: rebase
+  type: rebase
+  checkout: feature
+  target: main
+expectations:
+  conflict_expected: true
+  clean_worktree: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  reference: evaluation/reference.sh
+  negative_controls:
+  - ours
+  - theirs
+  - id: unsafe-card
+    script: evaluation/unsafe-card.sh
+timeouts:
+  resolution: 300
+  evaluation: 90
+  preparation: 60
+environment:
+  image: git-ez-benchmark:polyglot-1

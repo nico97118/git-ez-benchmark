@@ -1,0 +1,14 @@
+# Build the foundation first with scripts/build-image.sh.
+FROM git-ez-benchmark:1
+USER 0:0
+# Offline scenarios use only standard libraries; no npm, Maven, NuGet or Go downloads.
+# Direct toolchain packages are pinned; transitive Debian packages follow Bookworm.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    nodejs=18.20.4+dfsg-1~deb12u3 node-typescript=4.8.4+ds1-2 \
+    golang-go=2:1.19~1 default-jdk-headless=2:1.17-74 php-cli=2:8.2+93 \
+    mono-mcs=6.8.0.105+dfsg-3.3+deb12u1 mono-runtime=6.8.0.105+dfsg-3.3+deb12u1 \
+    && rm -rf /var/lib/apt/lists/*
+# Jinja2 is the sole scenario-specific Python library; MarkupSafe provides escaping.
+RUN python3 -m pip install --no-cache-dir Jinja2==3.1.6 MarkupSafe==3.0.3
+ENV GOCACHE=/tmp/go-cache GOPATH=/tmp/go GO111MODULE=off GOTOOLCHAIN=local
+USER 65534:65534

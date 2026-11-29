@@ -1,0 +1,45 @@
+schema_version: 1
+id: 015-java-route-boundary
+name: HTTP route boundaries and method matching
+description: A Java HTTP router hardens prefix matching to avoid matching unrelated
+  paths. A concurrent feature adds method selection, wildcard methods and HEAD fallback
+  to GET. Both change the same public matching function.
+difficulty: 3
+language: java
+tags:
+- synthetic
+- production-inspired
+- mixed-purpose-commits
+- http
+- routing
+- boundary-checks
+repository:
+  type: generated
+  setup: setup.sh
+  network: false
+operations:
+- id: merge
+  type: merge
+  checkout: feature
+  target: main
+- id: rebase
+  type: rebase
+  checkout: feature
+  target: main
+expectations:
+  conflict_expected: true
+  clean_worktree: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  reference: evaluation/reference.sh
+  negative_controls:
+  - ours
+  - theirs
+  - id: unsafe-prefix
+    script: evaluation/unsafe-prefix.sh
+timeouts:
+  resolution: 300
+  evaluation: 90
+  preparation: 60
+environment:
+  image: git-ez-benchmark:polyglot-1

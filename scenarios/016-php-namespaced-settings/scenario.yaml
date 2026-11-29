@@ -1,0 +1,45 @@
+schema_version: 1
+id: 016-php-namespaced-settings
+name: Namespaced settings and explicit null values
+description: A PHP configuration reader begins distinguishing explicit null from missing
+  keys. A feature branch moves configuration into independent namespaces using the
+  previous null-coalescing convention. Preserve both behaviors.
+difficulty: 2
+language: php
+tags:
+- synthetic
+- production-inspired
+- mixed-purpose-commits
+- configuration
+- 'null'
+- api-migration
+repository:
+  type: generated
+  setup: setup.sh
+  network: false
+operations:
+- id: merge
+  type: merge
+  checkout: feature
+  target: main
+- id: rebase
+  type: rebase
+  checkout: feature
+  target: main
+expectations:
+  conflict_expected: true
+  clean_worktree: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  reference: evaluation/reference.sh
+  negative_controls:
+  - ours
+  - theirs
+  - id: null-is-missing
+    script: evaluation/null-is-missing.sh
+timeouts:
+  resolution: 300
+  evaluation: 90
+  preparation: 60
+environment:
+  image: git-ez-benchmark:polyglot-1

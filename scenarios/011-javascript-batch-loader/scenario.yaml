@@ -1,0 +1,45 @@
+schema_version: 1
+id: 011-javascript-batch-loader
+name: Asynchronous batch loading and partial failures
+description: A JavaScript data loader is parallelized and deduplicated upstream while
+  a feature branch adds partial failure handling. Integrate both without changing
+  output order or leaking cache state across batches.
+difficulty: 3
+language: javascript
+tags:
+- synthetic
+- production-inspired
+- mixed-purpose-commits
+- async
+- batching
+- error-handling
+repository:
+  type: generated
+  setup: setup.sh
+  network: false
+operations:
+- id: merge
+  type: merge
+  checkout: feature
+  target: main
+- id: rebase
+  type: rebase
+  checkout: feature
+  target: main
+expectations:
+  conflict_expected: true
+  clean_worktree: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  reference: evaluation/reference.sh
+  negative_controls:
+  - ours
+  - theirs
+  - id: drop-fallback
+    script: evaluation/drop-fallback.sh
+timeouts:
+  resolution: 300
+  evaluation: 90
+  preparation: 60
+environment:
+  image: git-ez-benchmark:polyglot-1

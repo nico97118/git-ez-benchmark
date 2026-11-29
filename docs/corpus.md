@@ -2,7 +2,8 @@
 
 The corpus mixes small baseline exercises with production-inspired synthetic
 maintenance histories. All fixtures remain self-contained: no download, model,
-API credentials, or additional execution image is needed for qualification.
+API credentials, or package installation is needed during qualification.
+Scenarios 011–017 use a separately built toolchain image.
 Use the Go implementation of git-ez for actual model runs.
 
 | ID | Language | Level | Operations | Main challenge |
@@ -17,8 +18,16 @@ Use the Go implementation of git-ez for actual model runs.
 | 008 | C++17 | 3 | merge, rebase | Policy struct migration, exponential backoff, deadline and HTTP 429 |
 | 009 | Python | 4 | merge, rebase | Decimal API migration, coupon then shipping commits, docs/config conflicts |
 | 010 | POSIX shell | 2 | merge, rebase | Unset versus empty configuration, rollout slots and quoting |
+| 011 | JavaScript | 3 | merge, rebase | Concurrent batch loading, deduplication and partial failures |
+| 012 | TypeScript | 3 | merge, rebase | Discriminated API result, nullable profiles and admin badges |
+| 013 | HTML + Jinja2 | 3 | merge, rebase | Macro extraction, HTML escaping, stock buttons and promotions |
+| 014 | Go | 3 | merge, rebase | Stable cursor pagination, archive filtering and visible page size |
+| 015 | Java | 3 | merge, rebase | HTTP method matching with secure path segment boundaries |
+| 016 | PHP | 2 | merge, rebase | Configuration namespaces and explicit null/false/zero values |
+| 017 | C# | 3 | merge, rebase | UTC calendar migration and holiday exclusions |
 
-There are ten scenarios and nineteen scenario-operation cases. Difficulty is
+There are seventeen scenarios and thirty-three scenario-operation cases, covering
+eleven language/template classifications. Difficulty is
 classification, not a scoring weight. No level 5 is claimed: these projects are
 synthetic, not extracted from real software history. Production-inspired does
 not mean representative of large repositories or proof of model robustness.
@@ -66,8 +75,10 @@ are never modified by these compilation artifacts.
 ```
 
 The example campaign automatically discovers these scenarios. With one profile
-and three repetitions its matrix now has **57 executions**, up from 33. Review
-that dry-run before explicitly starting a paid campaign. Existing campaigns and
+and three repetitions its matrix now has **99 executions**. Review
+the dry-run before explicitly starting a paid campaign. Two profiles with three
+repetitions require 198 executions, exceeding the unchanged default limit of 100;
+raise the limit explicitly only when that full matrix is intended. Existing campaigns and
 results retain their recorded matrix and scenario fingerprints; adding fixtures
 does not add observations to past campaigns or make different corpora directly
 comparable.
@@ -77,7 +88,7 @@ See [scenario authoring](scenarios.md) for the hidden evaluation contract and
 cases can later be curated as immutable Git bundles, subject to licensing and
 reference/test isolation review.
 
-## Qualification evidence (2026-11-29)
+## Earlier qualification evidence: scenarios 001–010 (2026-11-29)
 
 The final scenario fingerprints were matched to successful machine-readable
 qualification records: **10 scenarios, 19 operations, 63 control integrations**
@@ -99,3 +110,69 @@ the Docker isolation tests and all default infrastructure tests passed. The
 Git-object leakage test covers the new combined reference source blobs as well
 as reachable/unreachable initial objects. The example campaign dry-run with
 `--profiles profiles.example.yaml` confirmed 57 executions without model calls.
+
+
+## Common language and web scenarios
+
+The added families reflect widely used ecosystems rather than an exhaustive or
+weighted popularity ranking. GitHub's [2026 Octoverse report](https://github.blog/news-insights/octoverse/octoverse-commits-pushes-reach-new-highs-in-2026-as-developers-build-with-agents/)
+highlights TypeScript, Python, JavaScript, C#, Java, Shell, PHP, Go and C++.
+HTML/Jinja2 adds a template integration case: output structure and escaping matter
+in addition to Python syntax. Coverage does not imply equal sampling across
+languages, and per-language comparisons currently have very small sample sizes.
+
+Each branch carries operational notes describing its own changes; the initial
+repository contains no combined final API contract, hidden assertions or reference
+implementations. Mixed commits touch both code and those notes. Each case has behavioral edge/interaction checks
+and an explicit targeted incorrect resolution that must remain valid yet fail
+functional checks. JavaScript concurrency uses a controlled promise gate, not
+wall-clock sleeps or external services. Jinja2 output is parsed as HTML rather
+than compared to an exact template. Compiled languages use only standard libraries.
+
+### Additional image
+
+```sh
+scripts/build-image.sh             # foundation, if not already built
+scripts/build-image.sh --polyglot  # uses the existing foundation
+./bench qualify --all
+```
+
+The extension contains Node.js 18.20.4 (Debian security revision), TypeScript
+4.8.4, Jinja2 3.1.6/MarkupSafe 3.0.3, Go 1.19, Java 17, PHP 8.2 and Mono 6.8.
+These are pinned, portable fixture toolchains, not a claim to exercise the newest
+language features or to recommend these versions for production services. C#
+uses Mono's compiler/runtime rather than a modern .NET SDK. Frameworks such as
+React, Spring, Laravel and ASP.NET, browser rendering, external databases and
+package-manager integrations are not covered. AMD64 and ARM64 Debian packages
+are supported by the build definition; only the host architecture is validated
+locally. Transitive Debian dependencies and the local foundation tag are not
+fully locked; each execution records the actual image identity. Rebuilding a tag
+can change that identity, and such environment changes affect comparison validity.
+
+The generic image stays unchanged. Image construction receives only the docker
+build directory, never scenarios, hidden checks, reference scripts, results or
+credentials. Installation requires network access once; resolution receives no
+hidden files, while evaluation still disables networking and receives no provider
+credentials. No benchmark-engine language adapter or provider logic was added.
+
+
+## Expanded qualification evidence (2026-11-29)
+
+All final scenario fingerprints were matched to successful qualification records:
+**17 scenarios, 33 operations, 119 control integrations** (33 valid references,
+86 declared incorrect resolutions). All 14 targeted incorrect integrations in
+the seven new scenarios retained validity and failed functional checks. These
+are fixture qualification results, not measurements of a real model.
+
+The existing scenarios retain the foundation image identified above. The new
+scenarios were qualified on ARM64 with image ID:
+`sha256:9cc7a1a548e932aef78ee0982e28c03caf6f3396b158d7f474fad00df0c9fcd0`.
+The example campaign dry-run confirmed **99 executions** with one profile and
+three repetitions, without invoking a model. No paid API was used.
+
+Full infrastructure validation with both `BENCH_DOCKER_TESTS=1` and
+`BENCH_POLYGLOT_TESTS=1`: **49 passed, 6 skipped**, 59.319 seconds. The skipped
+cases are optional actual git-ez binary audit qualification. Docker isolation,
+readonly evaluation mounts, credential separation, timeout cleanup, deterministic
+preparation and Git-object reference leakage checks passed, including the new
+optional-image isolation test. `git diff --check` passed.

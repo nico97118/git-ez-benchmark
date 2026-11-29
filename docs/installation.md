@@ -7,6 +7,7 @@ use a daemon accessible to your account; scripts do not invoke sudo. Run:
 ```sh
 scripts/bootstrap.sh
 scripts/build-image.sh
+scripts/build-image.sh --polyglot  # required for the complete current corpus
 cp profiles.example.yaml profiles.local.yaml
 ```
 
@@ -14,6 +15,14 @@ Bootstrap installs pinned resolved Python dependencies into `.venv`. The only
 direct dependencies are PyYAML (safe declarative parsing) and jsonschema (the same
 contracts used by users and the engine). The image uses standard-library Python
 tests and basic C development tools, with no hidden tests or solutions baked in.
+The optional `git-ez-benchmark:polyglot-1` image adds Node.js, TypeScript, Jinja2,
+Go, Java, PHP and Mono C#. Build the foundation first, then use `--polyglot`;
+this reuses the existing foundation instead of silently replacing its image.
+Only scenarios 011–017 select the larger image. The same selected image is used
+for resolution and evaluation, with no hidden assets baked into either image.
+All toolchain installation happens during image construction. Scenario runtime
+and qualification need no npm, Maven, Composer, NuGet or Go-module downloads.
+See [the corpus guide](corpus.md) for versions and limitations.
 
 This project targets the current **git-ez-go** CLI, not the legacy Python project.
 The audit integration is pinned to `c96500756e4aa3454798c4fb6423c32593a80e52`
@@ -85,7 +94,8 @@ starting containers, preparing scenarios or contacting any model.
 - Docker permission/daemon errors: verify `docker info`; start Desktop or fix
   account access. The benchmark records infrastructure errors; it cannot grant
   daemon access itself.
-- Missing image: run `scripts/build-image.sh`; runtime uses `--pull=never`.
+- Missing image: run `scripts/build-image.sh`, then `scripts/build-image.sh --polyglot`
+  for scenarios 011–017; runtime uses `--pull=never`.
 - Bind-mount errors: use paths shared with Desktop, without commas. Executable
   and repository ownership must allow the host UID to write/read respectively.
 - `exec format error`: choose a Linux binary matching the Docker image, not the

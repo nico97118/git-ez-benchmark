@@ -2,7 +2,7 @@
 
 Campaign schema version 1 is in `schemas/campaign.schema.json`.
 `campaigns/example.yaml` selects all current scenarios, their supported merge and
-rebase operations, one named profile and three repetitions: **57 executions**.
+rebase operations, one named profile and three repetitions: **99 executions**.
 Add profile names to compare models/providers/versions. Profiles are defined in
 an ignored separate local file; campaign definitions never contain credentials.
 Selectors support exact `ids`, descriptive `difficulty` levels, and `language`.
@@ -11,7 +11,7 @@ IDs and empty selections fail. Parallelism is intentionally one.
 
 ```sh
 ./bench campaign campaigns/example.yaml --dry-run
-./bench campaign campaigns/example.yaml --max-executions 60
+./bench campaign campaigns/example.yaml --max-executions 100
 ```
 
 Dry run prints the complete matrix and count without invoking git-ez, Docker or

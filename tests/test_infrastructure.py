@@ -126,7 +126,14 @@ class InfrastructureTests(unittest.TestCase):
                 combined_paths = {'007-c-inventory-api': 'inventory.c',
                                   '008-cpp-retry-budget': 'retry.cpp',
                                   '009-python-dirty-billing': 'invoice.py',
-                                  '010-shell-deploy-config': 'config.sh'}
+                                  '010-shell-deploy-config': 'config.sh',
+                                  '011-javascript-batch-loader': 'loader.js',
+                                  '012-typescript-profile-union': 'view.ts',
+                                  '013-html-jinja-catalog': 'templates/products.html',
+                                  '014-go-cursor-pagination': 'page.go',
+                                  '015-java-route-boundary': 'Route.java',
+                                  '016-php-namespaced-settings': 'settings.php',
+                                  '017-csharp-utc-holidays': 'Schedule.cs'}
                 if data['id'] in combined_paths:
                     name = combined_paths[data['id']]
                     contents = re.findall(r"cat > " + re.escape(name) + r" <<'SOURCE'\n(.*?)^SOURCE$", reference, re.M | re.S)
@@ -332,6 +339,23 @@ if [ "$1" = merge ]; then git commit --no-edit; else git rebase --continue; fi
             shutil.copytree(self.root, saved, symlinks=True)
             print(f'Preserved failed test evidence: {saved}', flush=True)
         self.temporary.cleanup()
+
+    @unittest.skipUnless(os.environ.get('BENCH_POLYGLOT_TESTS') == '1',
+                         'set BENCH_POLYGLOT_TESTS=1 after building the optional image')
+    def test_polyglot_resolution_cannot_read_hidden_assets(self):
+        directory, data = scenario(ROOT, '013')
+        _, repo, _ = prepare(self.root, directory, data, operation(data, 'merge'))
+        probe = """from pathlib import Path
+import jinja2
+assert Path('/repository/templates/products.html').is_file()
+for path in ['/evaluation', '/scenarios', '/results', '/benchmark',
+             '/repository/evaluation', '/repository/setup.sh', '/var/run/docker.sock']:
+    assert not Path(path).exists(), path
+assert not any(p.name == 'reference.sh' for p in Path('/repository').rglob('*'))
+"""
+        result = Docker(data['environment']['image']).run(['python3', '-c', probe], repo)
+        self.assertEqual(result['exit_code'], 0, result['stderr'])
+        self.assertFalse(result['timeout'])
 
     def run_scenario(self, sid='002', op='merge', **kwargs):
         from benchmark.execution import run

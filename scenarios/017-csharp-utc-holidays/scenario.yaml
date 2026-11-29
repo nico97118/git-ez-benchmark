@@ -1,0 +1,45 @@
+schema_version: 1
+id: 017-csharp-utc-holidays
+name: UTC scheduling and holiday exclusions
+description: A C# scheduler migrates to offset-aware timestamps and UTC weekdays while
+  a feature branch adds holiday exclusions using local date handling. Keep the calendar
+  basis consistent for both weekday and holiday decisions.
+difficulty: 3
+language: csharp
+tags:
+- synthetic
+- production-inspired
+- mixed-purpose-commits
+- timezone
+- api-migration
+- calendar
+repository:
+  type: generated
+  setup: setup.sh
+  network: false
+operations:
+- id: merge
+  type: merge
+  checkout: feature
+  target: main
+- id: rebase
+  type: rebase
+  checkout: feature
+  target: main
+expectations:
+  conflict_expected: true
+  clean_worktree: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  reference: evaluation/reference.sh
+  negative_controls:
+  - ours
+  - theirs
+  - id: local-holiday-date
+    script: evaluation/local-holiday-date.sh
+timeouts:
+  resolution: 300
+  evaluation: 90
+  preparation: 60
+environment:
+  image: git-ez-benchmark:polyglot-1
