@@ -1,8 +1,7 @@
 # Audit metrics integration report
 
 Implemented 2026-11-29 on **feature/audit-metrics-integration**, based on benchmark
-`main` at `a85239c`. The implementation commit is recorded below by the delivery
-documentation follow-up. No merge, push, remote creation or real model campaign
+`main` at `a85239c`. Implementation commit: `d8facec01d4e59cfc5e645bf02e72990bcc40e7a`. No merge, push, remote creation or real model campaign
 is part of this delivery.
 
 ## Authoritative source and qualification identity
