@@ -103,6 +103,12 @@ never the host environment or credential files. The endpoint must be HTTP(S)
 without userinfo/query/fragment. Check model/tool compatibility separately;
 reasoning replay support varies across models in git-ez-go's current adapter.
 
+If a VPN makes the provider reachable only through the host network, explicitly
+set `network: host` in that profile. This gives the resolution container access
+to host networking and requires Docker host networking support. Keep the
+provider endpoint as seen from the host. Evaluation still runs with
+`network: none`.
+
 `./bench run ...` and a campaign without `--dry-run` are explicit authorization to
 invoke the selected model and may incur charges. There is no automatic remote
 probe and no paid request in bootstrap, qualification or infrastructure tests.

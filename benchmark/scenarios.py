@@ -68,8 +68,8 @@ def profiles(root, path=None):
         jsonschema.validate(entry, schema)
         if entry['name'] in result:
             raise ValueError('Duplicate profile')
-        if entry.get('network', 'bridge') == 'host' or entry.get('network', '').startswith('container:'):
-            raise ValueError('Host/shared-container networking is not supported')
+        if entry.get('network', '').startswith('container:'):
+            raise ValueError('Shared-container networking is not supported')
         credential = entry.get('credential_env', '')
         if credential in {'PATH', 'HOME', 'ENV', 'BASH_ENV'} or credential.startswith(('GIT_', 'DOCKER_', 'LD_', 'PYTHON')):
             raise ValueError('Credential environment name conflicts with runtime controls')

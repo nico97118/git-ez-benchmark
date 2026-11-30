@@ -59,11 +59,12 @@ Security limits:
 - Docker does not guarantee safety against kernel/container escapes. Use a
   dedicated machine for adversarial workloads. No host disk quota is enforced;
   repositories and captured logs can consume host storage/memory.
-- Resolution networking defaults to bridge to reach providers. Docker bridge is
-  not an outbound-domain allowlist and may reach LAN/host services. Host and
-  shared-container networking profiles are rejected. Use a controlled named
-  network/firewall for stronger provider-only egress. `network: none` is useful
-  for fixtures. The Docker daemon remains trusted.
+- Resolution networking defaults to bridge, which may reach LAN and host services.
+  A profile can explicitly set `network: host` to use Docker's host networking
+  and reach services available through the host network. Shared-container
+  networking is rejected. Use a controlled named network and firewall to
+  restrict egress to the provider. Evaluation runs with `network: none`, which
+  can also be set in fixture profiles. The Docker daemon remains trusted.
 - Read-only test mounts prevent edits, but evaluated code can read hidden tests
   while running. They are mounted only after resolution and never returned as
   feedback to the model. Evaluation scripts isolate each behavioral check but

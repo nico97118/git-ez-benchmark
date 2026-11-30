@@ -276,11 +276,20 @@ class InfrastructureTests(unittest.TestCase):
                    'settings': {'requestOptions': {'authorization': 'secret'}}}
         path = self.root / 'profile.yaml'
         for alteration in [{'settings': profile['settings']}, {'settings': {}, 'credential_env': 'GIT_CONFIG_COUNT'},
-                           {'settings': {}, 'network': 'host'}]:
+                           {'settings': {}, 'network': 'container:other'}]:
             candidate = profile | alteration
             path.write_text(yaml.safe_dump({'profiles': [candidate]}))
             with self.assertRaises(ValueError):
                 profiles(ROOT, path)
+
+    def test_explicit_host_network_in_profile(self):
+        profile = {'name': 'local', 'provider': 'ollama', 'model': 'fixture',
+                   'executable': '/path', 'network': 'host'}
+        path = self.root / 'profile.yaml'
+        path.write_text(yaml.safe_dump({'profiles': [profile]}))
+        loaded = profiles(ROOT, path)['local']
+        command = Docker().command('fixture', ['git', '--version'], self.root, network=loaded['network'])
+        self.assertEqual(command[command.index('--network') + 1], 'host')
 
     def test_macos_binary_rejected(self):
         binary = self.root / 'git-ez'
