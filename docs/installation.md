@@ -28,6 +28,22 @@ All toolchain installation happens during image construction. Scenario runtime
 and qualification need no npm, Maven, Composer, NuGet or Go-module downloads.
 See [the corpus guide](corpus.md) for versions and limitations.
 
+For an LLM API signed by a private or corporate CA, build the foundation with a
+PEM bundle containing the trusted CA certificates, then rebuild the polyglot image:
+
+```sh
+scripts/build-image.sh --ca-bundle /absolute/path/to/ca-bundle.pem
+scripts/build-image.sh --polyglot
+```
+
+The bundle may contain multiple certificates. They are added to the system trust
+store alongside the public CAs, so git-ez-go verifies HTTPS using the installed
+certificates. No host certificate environment variables need forwarding. Only
+the certificates enter a temporary build context; the source bundle is not
+copied into the checkout. Do not include private keys. Rebuild both images when
+the CA changes; building the foundation without `--ca-bundle` restores the default
+public trust store. The resulting image identity is recorded in benchmark runs.
+
 This project targets the current **git-ez-go** CLI, not the legacy Python project.
 The audit integration is pinned to `c96500756e4aa3454798c4fb6423c32593a80e52`
 on git-ez-go main for its public schema and actual-binary qualification. See
