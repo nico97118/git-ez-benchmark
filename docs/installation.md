@@ -74,8 +74,9 @@ The ignored `profiles.local.yaml` has a single `profiles` list; see
 `credential_env`, native public `settings`, a visible-project `check` argv,
 `timeout` and optional Docker `network` (default bridge). Settings are passed
 through native `git config ez.KEY` without a second LLM abstraction. Objects are
-serialized as JSON for settings such as `requestOptions`. Configuration errors
-from git-ez remain visible. API keys and runtime-control environment names are
+serialized as JSON for settings such as `requestOptions`. The benchmark quotes
+check arguments individually before passing one shell command to git-ez.
+Configuration errors from git-ez remain visible. API keys and runtime-control environment names are
 rejected in profiles. Use `credential_env`, never an inline key, URL credential,
 query token or key in a requestOptions object. No dotenv file is loaded.
 

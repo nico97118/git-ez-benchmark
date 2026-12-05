@@ -1,6 +1,7 @@
 """Docker lifecycle, minimal mounts, native git-ez invocation and persistence."""
 import json
 import os
+import shlex
 import shutil
 import struct
 from pathlib import Path
@@ -9,6 +10,13 @@ from .common import (clean_env, dump, fingerprint, identifier, now, process, rea
 from .workspace import prepare
 
 DEFAULT_IMAGE = 'git-ez-benchmark:1'
+
+
+def resolution_command(operation, check):
+    command = ['/opt/git-ez', operation['type'], operation['target'], '--assume-yes']
+    if check:
+        command += ['--check', shlex.join(check)]
+    return command
 
 
 class Docker:
@@ -197,9 +205,7 @@ def _run(root, directory, data, op, profile, campaign=None, timeout=None, output
         refreshed = docker.run(['git', 'update-index', '--really-refresh'], repo)
         if refreshed['exit_code'] or refreshed['timeout']:
             raise RuntimeError('Fresh repository index refresh failed: ' + refreshed['stderr'])
-        command = ['/opt/git-ez', op['type'], op['target']]
-        if profile.get('check'):
-            command += ['--check', *profile['check']]
+        command = resolution_command(op, profile.get('check'))
         effective_timeout = timeout or profile.get('timeout') or data.get('timeouts', {}).get('resolution', 300)
         from .audit import snapshot
         audit_before = snapshot(repo)

@@ -479,5 +479,18 @@ rm leaked.txt
         self.assertIn('isolated', result['stdout'])
 
 
+class ResolutionCommandTests(unittest.TestCase):
+    def test_automatic_mode_and_single_shell_check(self):
+        import shlex
+        from benchmark.execution import resolution_command
+
+        operation = {'type': 'rebase', 'target': 'topic'}
+        base = ['/opt/git-ez', 'rebase', 'topic', '--assume-yes']
+        self.assertEqual(resolution_command(operation, []), base)
+        check = ['python3', 'check with spaces.py', "quote' and $HOME", ';', '']
+        command = resolution_command(operation, check)
+        self.assertEqual(command[:-1], base + ['--check'])
+        self.assertEqual(shlex.split(command[-1]), check)
+
 if __name__ == '__main__':
     unittest.main()

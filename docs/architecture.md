@@ -17,7 +17,7 @@ Resolution lifecycle:
 2. Check clean initial state and capture branch heads, HEAD, status and unfinished state.
 3. Inspect the selected image, verify executable architecture and record its SHA-256/version.
 4. Apply native `ez.*` public settings; supply only the selected credential by environment.
-5. Run `/opt/git-ez merge TARGET` or `/opt/git-ez rebase TARGET`, optionally with visible `--check` argv.
+5. Run `/opt/git-ez merge TARGET --assume-yes` or `/opt/git-ez rebase TARGET --assume-yes`. If configured, pass the shell-quoted visible check argv as one `--check` argument.
 6. Enforce timeout, force container cleanup, capture final Git state/diff and
    execution-specific public audit observations. Audit failures remain distinct
    from integration and evaluation failures.
