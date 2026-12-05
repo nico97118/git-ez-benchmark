@@ -1,25 +1,26 @@
 # Audit observations and metrics
 
-Supported contract: git-ez-go **public execution summary v1**, inside outer audit
-schema **4**, at `<common Git directory>/ez/runs/<execution-id>/run.json`, field
-`execution_summary`. The verbatim schema and source commit/SHA-256 are vendored
-under `schemas/vendor/git-ez/`. See [schema provenance](../schemas/vendor/git-ez/README.md).
+The benchmark imports the public `execution_summary` v1 from the compact
+`<Git directory>/ez/audits/<execution-id>/report.json` report (schema v1). Git-ez
+writes this report for native-only operations as well as assisted operations.
+Detailed schema-4 audit evidence, when available, lives alongside it.
+The verbatim summary schema and its source commit/SHA-256 are vendored under
+`schemas/vendor/git-ez/`. See [schema provenance](../schemas/vendor/git-ez/README.md).
 The benchmark remains a black-box executable consumer. It does not parse terminal
 text or reconstruct metrics from private events, session records or proposal data.
 
 ## Attribution, retention and confidentiality
 
 Every run prepares a fresh standalone repository. Immediately before the native
-git-ez invocation, the runner resolves the common Git directory with native Git
-and snapshots existing run directory names. After execution it imports only an
-unambiguously new directory, requiring directory ID, outer ID and public execution
-ID to agree. An existing directory is never reused, even if rewritten. Multiple
+git-ez invocation, the runner resolves the administrative Git directory with native Git
+and snapshots existing audit directory names. After execution it imports only an
+unambiguously new directory, requiring the directory ID to match the public execution ID. An existing directory is never reused, even if rewritten. Multiple
 new candidates are ambiguous; no newest-timestamp heuristic is used. Discovery
 occurs while the managed repository remains exclusive. Resolution containers are
 removed on exit; all persistent evidence is on the repository bind mount and is
 collected before the workspace/repository is moved or removed.
 
-Detailed audit evidence follows the existing `journals/ez/runs/ID/` retention
+Detailed audit evidence follows the existing `journals/ez/audits/ID/` retention
 policy. UTF-8 files remain byte-identical when sanitization changes nothing;
 known credentials and common authorization forms are redacted where present,
 including retained repository copies. Binary audit files remain omitted, with an
@@ -44,20 +45,18 @@ Audits on shared writable storage are observations, not authenticated proof.
 | --- | --- |
 | `valid` | Finalized v1 summary, public schema validated, IDs consistent |
 | `missing` | No new audit; no internal metric value is inferred |
-| `legacy` | Finalized older schema-4 audit without public summary |
-| `incomplete` | New directory lacks run.json, or audit lacks finalized evidence |
+| `incomplete` | New directory lacks its finalized report.json |
 | `invalid` | Malformed JSON/schema, inconsistent IDs or invalid metric semantics |
 | `unsupported` | Unsupported outer/public version |
 | `ambiguous` | Several newly created candidate runs, none selected |
-| `discovery_error` | Common directory/snapshot/enumeration cannot be trusted |
+| `discovery_error` | Git directory/snapshot/enumeration cannot be trusted |
 | `collection_error` | Unsafe/unreadable/oversized evidence or retention failure |
 
-Native clean, rerere-only or native continuation operations and early admission
-failures can legitimately have no retained audit. Missing audit does **not** mean
-zero LLM usage, zero billing, success or model failure. The benchmark still records
-external duration/exit status, evaluates the repository and includes the run in
-all planned reliability denominators. Legacy `status: running` is not proof of a
-live process. A finalized summary can still contain partial usage observations.
+A native-only report can establish zero model calls. If Git-ez cannot publish
+a report, the benchmark keeps model metrics unavailable. It still records
+external duration and exit status, evaluates the repository and includes the run
+in reliability denominators. A finalized report can contain partial usage
+observations.
 
 ## Result structure and availability
 
@@ -178,7 +177,7 @@ winner or significance claim.
 ./bench report RUN_ID --json
 ./bench report CAMPAIGN_ID --group-by model
 # Inspect confidential evidence locally; do not publish it wholesale:
-cat results/RUN_ID/journals/ez/runs/EXECUTION_ID/run.json
+cat results/RUN_ID/journals/ez/audits/EXECUTION_ID/report.json
 # Offline import only, no process/model/evaluation execution:
 ./bench import-audit RUN_ID
 # Independent functional re-evaluation, still no model calls:
@@ -191,8 +190,8 @@ record untouched. Reports derive a current classification and retain
 `original_status` rather than editing past evaluation outcomes. Original recorded
 attribution is reused when available. Historical evidence without a snapshot must
 have exactly one candidate; multiple retained runs remain ambiguous. Missing
-older audit fields remain unavailable. There is no migration database or separate
-migration framework. New summaries never require the git-ez source checkout.
+reports remain unavailable. Report discovery uses `ez/audits`. Reading summaries requires only the
+retained report and the vendored schema.
 
 See [first real campaign procedure](first-audit-campaign.md) and the
 [implementation report](audit-integration-report.md) for qualification and examples.

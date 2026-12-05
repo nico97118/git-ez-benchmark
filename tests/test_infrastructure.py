@@ -329,8 +329,8 @@ if [ "$1" = --version ]; then echo 'fixture 1.0'; exit 0; fi
 [ ! -e /repository/setup.sh ]
 [ ! -e /repository/evaluation ]
 printf '%s\\n' "${BENCH_TEST_TOKEN:-}" >&2
-mkdir -p .git/ez/runs/fixture
-printf '%s\\n' "${BENCH_TEST_TOKEN:-}" > .git/ez/runs/fixture/trace.log
+mkdir -p .git/ez/audits/fixture
+printf '%s\\n' "${BENCH_TEST_TOKEN:-}" > .git/ez/audits/fixture/trace.log
 if git "$1" "$2"; then exit 0; fi
 # Deterministic fixture for 002, with no mounted reference or hidden test access.
 printf 'def greeting(name):\\n    return "Hi " + name.strip()\\n' > app.py
@@ -390,7 +390,7 @@ assert not any(p.name == 'reference.sh' for p in Path('/repository').rglob('*'))
         for path in output.rglob('*'):
             if path.is_file():
                 self.assertNotIn(b'synthetic-secret-not-a-real-token', path.read_bytes(), str(path))
-        self.assertTrue((output / 'journals/ez/runs/fixture/trace.log').exists())
+        self.assertTrue((output / 'journals/ez/audits/fixture/trace.log').exists())
 
     def test_clean_control_and_rebase(self):
         from benchmark.reporting import report

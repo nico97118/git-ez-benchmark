@@ -21,6 +21,8 @@ STATES = ('valid', 'missing', 'legacy', 'incomplete', 'invalid', 'unsupported', 
 MAX_BYTES = 256 * 1024 * 1024
 MAX_FILE_BYTES = 64 * 1024 * 1024
 MAX_FILES = 10000
+AUDIT_DIR = Path('ez/audits')
+REPORT_NAME = 'report.json'
 
 
 def observation(state='missing', diagnostic=None):
@@ -47,17 +49,17 @@ def _directory(path):
 
 def snapshot(repo):
     try:
-        common = Path(git(repo, 'rev-parse', '--path-format=absolute', '--git-common-dir'))
-        if common != (Path(repo) / '.git').resolve():
-            raise ValueError('Common Git directory outside the managed standalone repository')
-        return {'common': str(common), 'ids': _run_ids(common)}
+        git_dir = Path(git(repo, 'rev-parse', '--absolute-git-dir'))
+        if git_dir != (Path(repo) / '.git').resolve():
+            raise ValueError('Git directory outside the managed standalone repository')
+        return {'git_dir': str(git_dir), 'ids': _run_ids(git_dir)}
     except Exception:
-        return {'error': 'Cannot safely snapshot common Git audit directory'}
+        return {'error': 'Cannot safely snapshot Git audit directory'}
 
 
-def _run_ids(common):
+def _run_ids(git_dir):
     try:
-        fd = _directory(Path(common) / 'ez/runs')
+        fd = _directory(Path(git_dir) / AUDIT_DIR)
     except FileNotFoundError:
         return []
     try:
@@ -202,7 +204,7 @@ def _summary(summary):
     return result
 
 
-def parse_run(raw):
+def parse_report(raw):
     result = observation()
     try:
         def unique_object(pairs):
@@ -218,14 +220,10 @@ def parse_run(raw):
         if not isinstance(data, dict):
             raise ValueError('Audit must be an object')
         result['outer_schema_version'] = data.get('schema_version') if type(data.get('schema_version')) is int else None
-        if result['outer_schema_version'] != 4:
-            result.update(state='unsupported', diagnostics=['Unsupported outer audit schema'])
+        if result['outer_schema_version'] != 1:
+            result.update(state='unsupported', diagnostics=['Unsupported audit document schema'])
             return result
-        if 'execution_summary' not in data:
-            result['state'] = 'incomplete' if data.get('status') == 'running' or not data.get('finished_at') else 'legacy'
-            result['diagnostics'] = ['No finalized public execution summary; legacy running is not a liveness signal']
-            return result
-        summary = data['execution_summary']
+        summary = data.get('execution_summary')
         if not isinstance(summary, dict):
             raise ValueError('Summary must be an object')
         version = summary.get('schema_version')
@@ -234,8 +232,6 @@ def parse_run(raw):
             result.update(state='unsupported', diagnostics=['Unsupported public summary schema'])
             return result
         projected = _summary(summary)
-        if not isinstance(data.get('id'), str) or projected['execution_id'] != data['id']:
-            raise ValueError('Execution ID does not match outer audit ID')
         result.update(state='valid', summary=projected)
     except (ValueError, TypeError, jsonschema.ValidationError):
         # Do not echo exception messages: they can contain rejected private values.
@@ -243,38 +239,45 @@ def parse_run(raw):
     return result
 
 
+def _artifact(execution_id):
+    return AUDIT_DIR / execution_id / REPORT_NAME
+
+
+def _read_entry(root, execution_id):
+    artifact = _artifact(execution_id)
+    files = dict(_files(Path(root) / artifact.parent))
+    if REPORT_NAME not in files:
+        return observation('incomplete', 'Audit directory has no report.json')
+    result = parse_report(files[REPORT_NAME])
+    if result['state'] == 'valid' and result['summary']['execution_id'] != execution_id:
+        result = observation('invalid', 'Audit execution ID does not match directory')
+    result['artifacts'] = [artifact.as_posix()]
+    return result
+
+
 def collect(before, repo, destination, secrets=()):
     if before.get('error'):
         return observation('discovery_error', before['error'])
     try:
-        current = _run_ids(before['common'])
+        current = _run_ids(before['git_dir'])
     except Exception:
-        return observation('discovery_error', 'Cannot safely enumerate audit run directories')
+        return observation('discovery_error', 'Cannot safely enumerate audit directories')
     new = sorted(set(current) - set(before['ids']))
-    result = observation()
     if not new:
-        if current:
-            result['diagnostics'].append('Pre-existing audit directories ignored; no new audit')
-        return result
+        return observation('missing', 'Pre-existing audit directories ignored; no new audit' if current else None)
     if len(new) > 1:
         result = observation('ambiguous', 'Multiple new audit directories; none selected')
     else:
-        # Read only the newly attributed run, never the latest timestamp.
         try:
-            files = dict(_files(Path(before['common']) / 'ez/runs' / new[0]))
-            if 'run.json' not in files:
-                result = observation('incomplete', 'New audit directory has no run.json')
-            else:
-                result = parse_run(files['run.json'])
-                if result['state'] == 'valid' and result['summary']['execution_id'] != new[0]:
-                    result = observation('invalid', 'Audit execution ID does not match new directory')
+            result = _read_entry(before['git_dir'], new[0])
         except Exception:
             result = observation('collection_error', 'Cannot safely read new audit artifacts')
     try:
         retain(repo, destination, secrets)
     except Exception:
         result = observation('collection_error', 'Detailed audit collection failed; unsafe or unreadable entry')
-    result['artifacts'] = ['ez/runs/' + name + '/run.json' for name in new if (Path(destination) / 'ez/runs' / name / 'run.json').is_file()]
+    result['artifacts'] = [path.as_posix() for path in map(_artifact, new)
+                           if (Path(destination) / path).is_file()]
     return redact(result, secrets)
 
 
@@ -307,24 +310,18 @@ def reimport(output):
     records.mkdir(exist_ok=True)
     destination = records / identifier('audit')
     destination.mkdir()
-    source = output / 'journals/ez/runs'
+    source = output / 'journals'
     try:
-        ids = _run_ids(output / 'journals')  # Same documented ez/runs layout.
-        # A recorded original attribution is stronger than a later guess across
-        # retained stale directories. It must still identify an existing entry.
+        entries = _run_ids(source)
+        # Prefer an exact attribution from the original run over directory discovery.
         original = read(output / 'resolution.json') if (output / 'resolution.json').exists() else {}
         artifacts = (original.get('audit') or {}).get('artifacts', [])
         if len(artifacts) == 1:
-            parts = Path(artifacts[0]).parts
-            if len(parts) == 4 and parts[:2] == ('ez', 'runs') and parts[3] == 'run.json' and parts[2] in ids:
-                ids = [parts[2]]
-        if len(ids) == 1:
-            files = dict(_files(source / ids[0]))
-            result = parse_run(files['run.json']) if 'run.json' in files else observation('incomplete')
-            if result['state'] == 'valid' and result['summary']['execution_id'] != ids[0]:
-                result = observation('invalid', 'Retained execution ID does not match directory')
-            result['artifacts'] = ['ez/runs/' + ids[0] + '/run.json'] if 'run.json' in files else []
-        elif ids:
+            attributed = [entry for entry in entries if _artifact(entry).as_posix() == artifacts[0]]
+            entries = attributed or entries
+        if len(entries) == 1:
+            result = _read_entry(source, entries[0])
+        elif entries:
             result = observation('ambiguous', 'Historical evidence has multiple candidates; original snapshot unavailable')
         else:
             result = observation('missing')

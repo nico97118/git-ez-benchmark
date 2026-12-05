@@ -34,10 +34,13 @@ class ActualBinaryQualification(unittest.TestCase):
                 'endpoint': f'http://host.docker.internal:{port}/{mode}/v1/chat/completions',
                 'timeout': 60, 'settings': {'allowInsecureHttp': True, 'agentMaxTurns': 12}}
 
-    def execute_case(self, sid, op, steps, expected, state, verify=None):
+    def execute_case(self, sid, op, steps, expected, state, verify=None, check=None):
         with endpoint({'case': steps}) as (port, requests):
             directory, data = scenario(ROOT, sid)
-            output = run(ROOT, directory, data, operation(data, op), self.profile(port, 'case'))
+            profile = self.profile(port, 'case')
+            if check is not None:
+                profile['check'] = check
+            output = run(ROOT, directory, data, operation(data, op), profile)
         result = report(ROOT, output)
         record = result['run']
         dump(self.output / (output.name + '.json'), result)
@@ -50,11 +53,14 @@ class ActualBinaryQualification(unittest.TestCase):
             verify(record, requests)
         return record
 
-    def test_clean_integration_without_audit(self):
+    def test_clean_integration_reports_zero_model_usage(self):
         def verify(record, requests):
             self.assertEqual(requests, [])
-            self.assertIsNone(record['resolution']['metrics']['input_tokens'])
-        self.execute_case('001', 'merge', [], 'SUCCESS', 'missing', verify)
+            self.assertEqual(record['resolution']['audit']['summary']['llm']['model_calls'], 0)
+            self.assertEqual(record['resolution']['metrics']['input_tokens'], 0)
+            self.assertEqual(record['resolution']['audit']['summary']['validation']['passed'], 1)
+        check = ['python3', '-c', 'import sys; assert sys.argv[1:] == ["space $HOME ;"]', 'space $HOME ;']
+        self.execute_case('001', 'merge', [], 'SUCCESS', 'valid', verify, check=check)
 
     def test_successful_assisted_resolution(self):
         def verify(record, requests):
@@ -100,8 +106,8 @@ class ActualBinaryQualification(unittest.TestCase):
         self.assertEqual(s['planned'], 4)
         self.assertEqual(s['outcomes']['SUCCESS'], 3)
         self.assertEqual(s['outcomes']['PROVIDER_ERROR'], 1)
-        self.assertEqual(s['observability']['states']['valid'], 2)
-        self.assertEqual(s['observability']['states']['missing'], 2)
+        self.assertEqual(s['observability']['states']['valid'], 4)
+        self.assertEqual(s['observability']['states']['missing'], 0)
         self.assertEqual(s['observability']['metrics']['input_tokens']['coverage'],
-                         {'complete': 1, 'partial': 1, 'unavailable': 2, 'not_applicable': 0})
+                         {'complete': 3, 'partial': 1, 'unavailable': 0, 'not_applicable': 0})
         self.cases.append({'campaign': output.name, 'status': 'PASS', 'fixture_requests': len(requests)})

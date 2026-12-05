@@ -1,9 +1,9 @@
 {
-  "repository": "https://github.com/nico97118/git-ez-go",
-  "commit": "c96500756e4aa3454798c4fb6423c32593a80e52",
+  "repository": "https://github.com/nico97118/git-ez",
+  "commit": "a8fdaa10e78e5b883b2733447ec666307ae3619c",
   "path": "docs/audit/execution-summary-v1.schema.json",
-  "outer_schema_version": 4,
+  "outer_schema_version": 1,
   "summary_schema_version": 1,
-  "sha256": "8c2944ce21de95ff8759a0cde610c678c3da622b3dfdcba93a4ed0757cf070d3",
+  "sha256": "d1ee92fb1affa8a980a5d10fc9d9c9cfb1d160f95fbfd9620d0760435144dae0",
   "license": "GPL-3.0-only"
 }

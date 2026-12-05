@@ -45,12 +45,9 @@ the CA changes; building the foundation without `--ca-bundle` restores the defau
 public trust store. The resulting image identity is recorded in benchmark runs.
 
 This project targets the current **git-ez-go** CLI, not the legacy Python project.
-The audit integration is pinned to `c96500756e4aa3454798c4fb6423c32593a80e52`
-on git-ez-go main for its public schema and actual-binary qualification. See
-[audit observability](audit-observability.md) and the [pinned build procedure](first-audit-campaign.md).
-The initial foundation inspected `2b5367581d0f238650cef00ccfae8bdee6d2577c`,
-including the CLI/configuration and OpenRouter documentation. No source packages are
-imported and that checkout is not modified.
+Use a build with `--assume-yes`, single-command `--check`, and compact execution
+reports (git-ez main at `a8fdaa1` or a newer compatible build). See
+[audit observability](audit-observability.md).
 
 Supply a released Linux executable or cross-compile in a separate git-ez-go
 checkout, following its own toolchain instructions. For example, from that

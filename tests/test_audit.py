@@ -20,12 +20,12 @@ def example(name='llm-success'):
 
 def envelope(summary=None, **extra):
     summary = summary if summary is not None else example()
-    return dict(schema_version=4, id=summary['execution_id'], finished_at='2026-11-29T00:00:00Z',
+    return dict(schema_version=1,
                 execution_summary=summary, **extra)
 
 
 def observed(summary=None):
-    return audit.parse_run(json.dumps(envelope(summary)))
+    return audit.parse_report(json.dumps(envelope(summary)))
 
 
 def resolution(summary=None, code=0, **extra):
@@ -48,7 +48,7 @@ class AuditTests(unittest.TestCase):
         summary = copy.deepcopy(summary or example())
         name = name or summary['execution_id']
         summary['execution_id'] = name
-        target = self.repo / '.git/ez/runs' / name / 'run.json'
+        target = self.repo / '.git/ez/audits' / name / 'report.json'
         dump(target, envelope(summary))
         return target
 
@@ -58,23 +58,23 @@ class AuditTests(unittest.TestCase):
             value = observed(summary)
             self.assertEqual(value['state'], 'valid', (path, value))
             self.assertEqual(value['summary'], summary)
-        self.assertEqual(audit.PROVENANCE['commit'], 'c96500756e4aa3454798c4fb6423c32593a80e52')
+        self.assertEqual(audit.PROVENANCE['commit'], 'a8fdaa10e78e5b883b2733447ec666307ae3619c')
 
-    def test_missing_legacy_incomplete_invalid_unsupported(self):
+    def test_missing_incomplete_invalid_unsupported(self):
         before = audit.snapshot(self.repo)
         self.assertEqual(audit.collect(before, self.repo, self.dest)['state'], 'missing')
         for data, expected in [
-            ({'schema_version': 4, 'status': 'running'}, 'incomplete'),
-            ({'schema_version': 4, 'status': 'failed', 'finished_at': 'x'}, 'legacy'),
-            ({'schema_version': 4, 'execution_summary': None}, 'invalid'),
+            ({'schema_version': 1}, 'invalid'),
+            ({'schema_version': 4}, 'unsupported'),
+            ({'schema_version': 1, 'execution_summary': None}, 'invalid'),
             (envelope(example() | {'schema_version': 2}), 'unsupported'),
             (envelope(example() | {'llm': {}}), 'invalid'),
             ({'schema_version': 5}, 'unsupported'),
             (envelope(example() | {'schema_version': True}), 'invalid'),
         ]:
-            self.assertEqual(audit.parse_run(json.dumps(data))['state'], expected)
-        self.assertEqual(audit.parse_run('{broken')['state'], 'invalid')
-        path = self.repo / '.git/ez/runs/new'
+            self.assertEqual(audit.parse_report(json.dumps(data))['state'], expected)
+        self.assertEqual(audit.parse_report('{broken')['state'], 'invalid')
+        path = self.repo / '.git/ez/audits/new'
         path.mkdir(parents=True)
         self.assertEqual(audit.collect(before, self.repo, self.dest)['state'], 'incomplete')
 
@@ -87,7 +87,7 @@ class AuditTests(unittest.TestCase):
         imported = audit.collect(before, self.repo, self.dest)
         self.assertEqual(imported['state'], 'valid')
         self.assertEqual(imported['summary']['execution_id'], 'new')
-        self.assertEqual((self.dest / 'ez/runs/new/run.json').read_bytes(), raw)
+        self.assertEqual((self.dest / 'ez/audits/new/report.json').read_bytes(), raw)
         self.run_file('another')
         self.assertEqual(audit.collect(before, self.repo, self.dest)['state'], 'ambiguous')
 
@@ -96,24 +96,32 @@ class AuditTests(unittest.TestCase):
         path = self.run_file()
         with patch('benchmark.audit.MAX_FILE_BYTES', 10):
             self.assertEqual(audit.collect(before, self.repo, self.dest)['state'], 'collection_error')
-        raw = json.dumps(envelope()).replace('"schema_version": 4', '"schema_version": 4, "schema_version": 4', 1)
-        self.assertEqual(audit.parse_run(raw)['state'], 'invalid')
+        raw = json.dumps(envelope()).replace('"schema_version": 1', '"schema_version": 1, "schema_version": 1', 1)
+        self.assertEqual(audit.parse_report(raw)['state'], 'invalid')
         output = self.root / 'historical'
         for name in ['a', 'b']:
             summary = example() | {'execution_id': name}
-            dump(output / 'journals/ez/runs' / name / 'run.json', envelope(summary))
+            dump(output / 'journals/ez/audits' / name / 'report.json', envelope(summary))
         self.assertEqual(audit.reimport(output)['state'], 'ambiguous')
-        dump(output / 'resolution.json', {'audit': {'artifacts': ['ez/runs/a/run.json']}})
+        dump(output / 'resolution.json', {'audit': {'artifacts': ['ez/audits/a/report.json']}})
         self.assertEqual(audit.reimport(output)['summary']['execution_id'], 'a')
 
-    def test_execution_id_must_match_outer_and_directory(self):
-        data = envelope()
-        data['id'] = 'unrelated'
-        self.assertEqual(audit.parse_run(json.dumps(data))['state'], 'invalid')
+    def test_execution_id_must_match_directory(self):
         before = audit.snapshot(self.repo)
         path = self.run_file('expected')
         dump(path, envelope())
         self.assertEqual(audit.collect(before, self.repo, self.dest)['state'], 'invalid')
+
+    def test_native_report_and_detailed_evidence(self):
+        before = audit.snapshot(self.repo)
+        report = self.run_file(summary=example('native-success'))
+        imported = audit.collect(before, self.repo, self.dest)
+        self.assertEqual(imported['summary']['llm']['model_calls'], 0)
+        self.assertFalse((report.parent / 'run.json').exists())
+        (report.parent / 'run.json').write_text('{"schema_version": 4}')
+        imported = audit.collect(before, self.repo, self.dest)
+        self.assertEqual(imported['state'], 'valid')
+        self.assertTrue((self.dest / report.parent.relative_to(self.repo / '.git') / 'run.json').is_file())
 
     def test_failed_execution_collected_and_classified_without_stderr(self):
         before = audit.snapshot(self.repo)
@@ -168,7 +176,7 @@ class AuditTests(unittest.TestCase):
         s['llm']['usage']['unrecognized'] = {'status': 'complete', 'value': 42, 'calls': 2}
         s['outcome']['failure'] = {'category': 'unknown', 'code': 'unknown', 'stage': 'execution', 'retryable': None, 'message': 'private-error'}
         data = envelope(s, raw_api_key='runtime-secret')
-        imported = audit.parse_run(json.dumps(data))
+        imported = audit.parse_report(json.dumps(data))
         public = json.dumps(imported)
         for secret in ['private-prompt', 'private-provider-data', 'private-error', 'runtime-secret', 'unrecognized']:
             self.assertNotIn(secret, public)
@@ -176,7 +184,7 @@ class AuditTests(unittest.TestCase):
         target = self.run_file()
         dump(target, data)
         imported = audit.collect(before, self.repo, self.dest, ['runtime-secret'])
-        self.assertNotIn('runtime-secret', (self.dest / 'ez/runs' / target.parent.name / 'run.json').read_text())
+        self.assertNotIn('runtime-secret', (self.dest / 'ez/audits' / target.parent.name / 'report.json').read_text())
         self.assertEqual(imported['state'], 'valid')
 
     def test_configured_model_consistency_does_not_confuse_action_identity(self):
@@ -201,7 +209,7 @@ class AuditTests(unittest.TestCase):
     def test_historical_import_append_only(self):
         output = self.root / 'result'
         output.mkdir()
-        source = output / 'journals/ez/runs' / example()['execution_id'] / 'run.json'
+        source = output / 'journals/ez/audits' / example()['execution_id'] / 'report.json'
         dump(source, envelope())
         original = source.read_bytes()
         for _ in range(2):

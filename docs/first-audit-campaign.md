@@ -13,10 +13,10 @@ scripts/build-image.sh
 scripts/build-image.sh --polyglot
 mkdir -p local
 # Independent clone: never change the maintainer's existing git-ez-go checkout.
-git clone https://github.com/nico97118/git-ez-go.git local/git-ez-go-source
-git -C local/git-ez-go-source checkout --detach c96500756e4aa3454798c4fb6423c32593a80e52
+git clone https://github.com/nico97118/git-ez.git local/git-ez-go-source
+git -C local/git-ez-go-source checkout --detach a8fdaa10e78e5b883b2733447ec666307ae3619c
 cd local/git-ez-go-source
-python3 scripts/build.py --target linux/arm64 --version 0.1.0-audit-c965007 \
+python3 scripts/build.py --target linux/arm64 --version 0.1.0-audit-a8fdaa1 \
   --output ../audit-bin --evidence ../audit-build.json
 cd ../..
 ```
@@ -59,7 +59,7 @@ and its `campaign.json` run link:
 ./bench report RUN_ID --json
 # Read the public imported summary and coverage in report JSON.
 # Inspect detailed evidence privately, using EXECUTION_ID from resolution.audit:
-cat results/RUN_ID/journals/ez/runs/EXECUTION_ID/run.json
+cat results/RUN_ID/journals/ez/audits/EXECUTION_ID/report.json
 git -c core.fsmonitor=false -c core.hooksPath=/dev/null \
   -C results/RUN_ID/repository status
 ./bench evaluate RUN_ID
