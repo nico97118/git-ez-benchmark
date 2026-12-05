@@ -156,6 +156,19 @@ hidden files, while evaluation still disables networking and receives no provide
 credentials. No benchmark-engine language adapter or provider logic was added.
 
 
+## Release candidate campaign
+
+`campaigns/rc-qualification.yaml` selects seven integrations across clean,
+textual, API migration and multi-commit rebase scenarios. Set the profile to
+the candidate binary and the intended model before running it.
+
+```sh
+./bench campaign campaigns/rc-qualification.yaml --profiles profiles.local.yaml --dry-run
+```
+
+Check the actual binary SHA-256, independent validation verdicts and model-call
+counts in the campaign report. Clean integrations should report zero model calls.
+
 ## Expanded qualification evidence (2026-11-29)
 
 All final scenario fingerprints were matched to successful qualification records:

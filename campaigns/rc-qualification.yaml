@@ -1,0 +1,11 @@
+schema_version: 1
+name: rc-qualification
+scenarios:
+  ids: [001-clean-integration, 002-textual-modification, 005-api-migration, 006-multi-commit-rebase]
+operations: [merge, rebase]
+repetitions: 1
+profiles: [local-qwen]
+execution:
+  parallelism: 1
+  timeout: 300
+  max_executions: 7
