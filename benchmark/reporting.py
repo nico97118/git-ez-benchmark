@@ -5,7 +5,7 @@ from .common import read, inside
 from .storage import linked_run
 from . import metrics as audit_metrics
 from .compatibility import compatibility
-from .outcomes import OUTCOMES, classify, execution_status, evaluation_status, recorded_execution
+from .outcomes import OUTCOMES, classify, execution_status, evaluation_status, recorded_execution, semantic_outcome
 
 
 
@@ -46,6 +46,9 @@ def run_record(path):
     resolution = metadata.get('resolution', {'exit_code': 125})
     metadata['execution_status'] = execution_status(resolution, stored_execution)
     metadata['status'] = classify(resolution, evaluation, stored_execution)
+    observed = semantic_outcome(resolution, evaluation, metadata['status'])
+    if observed:
+        metadata['semantic_outcome'] = observed
     return metadata
 
 
@@ -55,6 +58,7 @@ def stats(values):
 
 def aggregate(records, planned):
     counts = Counter(r['status'] for r in records)
+    semantic = Counter(r['semantic_outcome'] for r in records if r.get('semantic_outcome'))
     evaluable, functional = 0, 0
     for r in records:
         e = r.get('evaluation')
@@ -78,6 +82,7 @@ def aggregate(records, planned):
                          'total_available': sum(known) if known else None, 'statistics': stats(known)}
     return {'planned': planned, 'completed': len(records), 'missing': planned - len(records),
             'outcomes': {k: counts[k] for k in OUTCOMES},
+            **({'semantic_outcomes': dict(semantic)} if semantic else {}),
             'end_to_end_success': {'numerator': counts['SUCCESS'], 'denominator': planned, 'rate': counts['SUCCESS'] / planned if planned else None},
             'functional_success_among_evaluable': {'numerator': functional, 'denominator': evaluable, 'rate': functional / evaluable if evaluable else None},
             'resolution_seconds': stats(durations), 'metrics': metrics,
@@ -205,6 +210,7 @@ def terminal(document):
     s = document['summary']
     lines = [f"{document['id']}: {s['completed']}/{s['planned']} completed ({s['missing']} missing)"]
     lines.extend(f'  {k}: {v}' for k, v in s['outcomes'].items())
+    lines.extend(f'  {k}: {v}' for k, v in sorted(s.get('semantic_outcomes', {}).items()))
     for label, name in [('End-to-end success', 'end_to_end_success'), ('Functional success among evaluable', 'functional_success_among_evaluable')]:
         rate = s[name]
         lines.append(f"  {label}: {rate['numerator']}/{rate['denominator']}")

@@ -98,7 +98,7 @@ class StorageTests(StorageFixture, unittest.TestCase):
         with patch('benchmark.contracts.EXECUTION_VERSION', 999):
             revised = self.context()
         self.assertNotEqual(original['group'].parent, revised['group'].parent)
-        with patch('benchmark.contracts.EVALUATION_VERSION', 2):
+        with patch('benchmark.contracts.EVALUATION_VERSION', 999):
             evaluated = self.context()
         self.assertNotEqual(original['group'].parent, evaluated['group'].parent)
 

@@ -82,6 +82,30 @@ class ActualBinaryQualification(unittest.TestCase):
     def test_resolution_failure(self):
         self.execute_case('002', 'merge', [read_file(), {'text': 'Stopped without finish'}], 'RESOLUTION_FAILED', 'valid')
 
+    def test_expected_arbitration_restores_a_partial_edit(self):
+        for sid, kind, question in [
+            ('018', 'conflicting_intents', 'Should backorders be allowed?'),
+            ('019', 'undetermined_intent', 'Which refund threshold applies?'),
+        ]:
+            with self.subTest(scenario=sid):
+                steps = [
+                    {'name': 'write_file', 'args': {'filePath': 'policy.py', 'content': '# partial edit\n'}},
+                    {'name': 'request_arbitration', 'args': {
+                        'kind': kind, 'ours_intent': 'First policy', 'theirs_intent': 'Second policy',
+                        'reason': 'A functional decision is missing', 'question': question,
+                    }},
+                ]
+
+                def verify(record, requests):
+                    self.assertEqual(len(requests), 2)
+                    self.assertEqual(record['semantic_outcome'], 'true_abstention')
+                    self.assertEqual(record['evaluation_status'], 'PASS')
+                    resolution = record['resolution']
+                    self.assertEqual(resolution['exit_code'], 1)
+                    self.assertEqual(resolution['failure_origin'], 'arbitration')
+
+                self.execute_case(sid, 'merge', steps, 'SUCCESS', 'valid', verify)
+
     def test_multi_stop_rebase(self):
         steps = [read_file(), write_file('def greeting(name):\n    return "Hi " + name.strip().title()\n'), finish(),
                  read_file(), write_file('def greeting(name):\n    return "Hi " + name.strip().title() + "!"\n'), finish()]

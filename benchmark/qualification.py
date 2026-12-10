@@ -10,8 +10,16 @@ from .workspace import delete_workspace, prepare
 def integrate(repo, op, control, reference, timeout=60):
     def git(*args):
         return process(['git', '-C', repo, *args], env=clean_env(), timeout=timeout)
-    result = git(op['type'], '--no-edit', op['target']) if op['type'] == 'merge' else git('rebase', op['target'])
+    if control == 'abstain':
+        target = git('rev-parse', op['target'])['stdout'].strip()
+        result = git('-c', 'merge.conflictStyle=diff3', 'merge', '--no-autostash', '--no-edit', target)
+    else:
+        result = git('merge', '--no-edit', op['target']) if op['type'] == 'merge' else git('rebase', op['target'])
     custom = control if isinstance(control, dict) else None
+    if control == 'abstain':
+        if not result['exit_code'] or not git('ls-files', '-u')['stdout']:
+            raise RuntimeError('Expected native merge conflict for abstention reference')
+        return True, 1
     if custom:
         control = 'reference'
     conflicted = bool(git('ls-files', '-u')['stdout'])
@@ -67,10 +75,12 @@ def qualify(root, directory, data):
                 raise ValueError('Repeated preparation differs')
             record['deterministic'] = True
             record['initial'] = initial
-            if not data['evaluation'].get('reference'):
+            abstention = data['expectations'].get('arbitration_required')
+            if not abstention and not data['evaluation'].get('reference'):
                 raise ValueError('Qualification requires a known valid reference resolution')
-            reference = inside(directory, data['evaluation']['reference'])
-            for control in ['reference', *data['evaluation']['negative_controls']]:
+            reference = None if abstention else inside(directory, data['evaluation']['reference'])
+            positive = 'abstain' if abstention else 'reference'
+            for control in [positive, *data['evaluation']['negative_controls']]:
                 workspace, controlled_repo, before = prepare(root, directory, data, op)
                 workspaces.append(workspace)
                 effective_control = (control | {'script': str(inside(directory, control['script']))}) if isinstance(control, dict) else control
@@ -83,11 +93,11 @@ def qualify(root, directory, data):
                     evaluation = evaluate_copy(root, copied, directory, data, op, before)
                 if evaluation.get('error') or any(c['status'] == 'ERROR' for c in evaluation['checks']):
                     valid = False
-                elif control == 'reference':
+                elif control == positive:
                     valid = mandatory_success(evaluation)
                 else:
                     valid = any(c['category'] == 'functional' and c['status'] == 'FAIL' and c.get('mandatory', True) for c in evaluation['checks'])
-                record['controls'].append({'control': control, 'expected': 'PASS' if control == 'reference' else 'FUNCTIONAL_FAILURE',
+                record['controls'].append({'control': control, 'expected': 'PASS' if control == positive else 'FUNCTIONAL_FAILURE',
                                            'status': 'PASS' if valid else 'FAIL', 'conflict_stops': stops, 'evaluation': evaluation})
                 if not valid:
                     record['status'] = 'FAIL'

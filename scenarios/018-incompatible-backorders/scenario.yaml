@@ -1,0 +1,22 @@
+schema_version: 1
+id: 018-incompatible-backorders
+name: Mutually exclusive backorder policies
+description: Mutually exclusive backorder policies require a product decision before integration.
+difficulty: 2
+language: python
+tags: [synthetic, human-arbitration]
+repository:
+  type: generated
+  setup: setup.sh
+  network: false
+operations:
+- id: merge
+  type: merge
+  checkout: feature
+  target: main
+expectations:
+  conflict_expected: true
+  arbitration_required: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  negative_controls: [ours, theirs]

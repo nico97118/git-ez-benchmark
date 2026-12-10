@@ -103,6 +103,9 @@
         "conflict_expected": {
           "type": "boolean"
         },
+        "arbitration_required": {
+          "type": "boolean"
+        },
         "clean_worktree": {
           "type": "boolean"
         }
