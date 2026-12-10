@@ -75,7 +75,7 @@ are never modified by these compilation artifacts.
 ```
 
 The example campaign automatically discovers these scenarios. With one profile
-and three repetitions its matrix now has **99 executions**. Review
+and two repetitions its matrix has **70 executions**. Review
 the dry-run before explicitly starting a paid campaign. Two profiles with three
 repetitions require 198 executions, exceeding the unchanged default limit of 100;
 raise the limit explicitly only when that full matrix is intended. Existing campaigns and

@@ -88,7 +88,7 @@ cp profiles.example.yaml profiles.local.yaml
 ./bench report CORPUS_PATH/GIT_EZ_GROUP
 ```
 
-The example campaign plans **99 executions per profile** (33 cases × 3 repetitions).
+The example campaign plans **70 executions per profile** (35 cases × 2 repetitions).
 The dry run requires no executable or model connection. `groups` prints paths to
 use with `report`, which writes `report.json` and `report.html` offline. Comparisons
 keep model configurations distinct and require the same corpus, environment and
