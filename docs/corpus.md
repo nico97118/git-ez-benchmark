@@ -76,8 +76,8 @@ are never modified by these compilation artifacts.
 
 The example campaign automatically discovers these scenarios. With one profile
 and two repetitions its matrix has **70 executions**. Review
-the dry-run before explicitly starting a paid campaign. Two profiles with three
-repetitions require 198 executions, exceeding the unchanged default limit of 100;
+the dry-run before explicitly starting a paid campaign. Two profiles with two
+repetitions require 140 executions, exceeding the unchanged default limit of 100;
 raise the limit explicitly only when that full matrix is intended. Existing campaigns and
 results retain their recorded matrix and scenario fingerprints; adding fixtures
 does not add observations to past campaigns or make different corpora directly
