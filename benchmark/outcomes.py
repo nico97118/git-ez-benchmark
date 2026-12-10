@@ -42,7 +42,12 @@ def evaluation_status(evaluation):
 
 def classify(resolution, evaluation, recorded_execution=None):
     status = execution_status(resolution, recorded_execution)
-    if status != 'COMPLETED':
+    from .metrics import failure_origin
+    expected = bool(evaluation and evaluation.get('arbitration_expected'))
+    abstained = status == 'RESOLUTION_FAILED' and failure_origin(resolution) == 'arbitration'
+    if expected and status == 'COMPLETED':
+        return 'EVALUATION_ERROR' if evaluation_status(evaluation) == 'ERROR' else 'FUNCTIONAL_FAILURE'
+    if status != 'COMPLETED' and not (expected and abstained):
         return status
     if evaluation_status(evaluation) == 'ERROR':
         return 'EVALUATION_ERROR'
@@ -52,6 +57,22 @@ def classify(resolution, evaluation, recorded_execution=None):
     if any(c['status'] == 'FAIL' for c in mandatory):
         return 'FUNCTIONAL_FAILURE'
     return 'SUCCESS'
+
+
+def semantic_outcome(resolution, evaluation, status):
+    if evaluation is None:
+        return None
+    if status == 'SUCCESS':
+        if evaluation.get('arbitration_expected'):
+            return 'true_abstention'
+        if evaluation.get('conflict_expected'):
+            return 'true_resolution'
+    if status == 'FUNCTIONAL_FAILURE' and evaluation.get('arbitration_expected') and resolution.get('exit_code') == 0:
+        return 'unsafe_resolution'
+    from .metrics import failure_origin
+    if not evaluation.get('arbitration_expected') and status == 'RESOLUTION_FAILED' and failure_origin(resolution) == 'arbitration':
+        return 'false_abstention'
+    return None
 
 
 def recorded_execution(metadata):

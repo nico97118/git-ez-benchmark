@@ -39,6 +39,10 @@ def failure_origin(resolution):
     if audit.get('state') == 'valid' and not consistency(audit, resolution) and not audit.get('consistency_diagnostics'):
         outcome = audit['summary']['outcome']
         failure = outcome['failure']
+        if (failure and outcome['status'] == 'arbitration_required'
+                and failure['category'] == 'arbitration' and outcome['exit_code'] == 1
+                and not outcome['integration_completed']):
+            return 'arbitration'
         if failure and outcome['status'] in {'failed', 'interrupted'}:
             category = failure['category']
             if category in {'provider', 'resolution', 'git', 'configuration', 'validation', 'interruption', 'internal', 'unknown'}:
@@ -85,6 +89,9 @@ def legacy_metrics(resolution):
 
 def integration_complete(record):
     e = record.get('evaluation') or {}
+    if e.get('arbitration_expected'):
+        final = e.get('git_state') or {}
+        return bool(final) and not final['unfinished'] and not final['unmerged']
     checks = [c for c in e.get('checks', []) if c['category'] == 'git' and c.get('mandatory', True)]
     return bool(checks) and all(c['status'] == 'PASS' for c in checks)
 

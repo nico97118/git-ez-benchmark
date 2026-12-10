@@ -314,6 +314,10 @@
           ],
           "additionalProperties": false
         },
+        "semantic_outcomes": {
+          "type": "object",
+          "additionalProperties": {"type": "integer", "minimum": 1}
+        },
         "end_to_end_success": {
           "$ref": "#/$defs/ratio"
         },

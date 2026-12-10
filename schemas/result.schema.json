@@ -149,6 +149,9 @@
         "EVALUATION_ERROR"
       ]
     },
+    "semantic_outcome": {
+      "enum": ["true_abstention", "true_resolution", "false_abstention", "unsafe_resolution"]
+    },
     "resolution": {
       "type": "object",
       "properties": {

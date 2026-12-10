@@ -120,8 +120,10 @@ class InfrastructureTests(unittest.TestCase):
                 self.assertNotIn('Preserve upstream behavior', blob)
                 self.assertNotIn('schema_version', blob)
                 self.assertNotIn('FILES', blob)
-            if data['expectations']['conflict_expected']:
-                reference = (directory / 'evaluation/reference.sh').read_text()
+            evaluator = (directory / data['evaluation']['entrypoint']).read_text()
+            self.assertNotIn(evaluator.strip(), blobs)
+            if 'reference' in data['evaluation']:
+                reference = (directory / data['evaluation']['reference']).read_text()
                 self.assertNotIn(reference.strip(), blobs)
                 combined_paths = {'007-c-inventory-api': 'inventory.c',
                                   '008-cpp-retry-budget': 'retry.cpp',

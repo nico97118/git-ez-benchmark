@@ -121,3 +121,12 @@ measured. Inspect generated artifacts before sharing them.
 [GPL-3.0-only](LICENSE). Python dependencies and container toolchains retain their
 upstream licenses. This repository benchmarks git-ez as an external executable;
 it does not include the executable or a model client.
+
+### Human arbitration cases
+
+Scenarios 018 and 019 expect a human decision for incompatible or
+undetermined functional intentions. A run succeeds when the public git-ez
+report identifies arbitration and the offline evaluator independently verifies
+the original Git conflict, including the index and file contents. A generic
+nonzero exit does not count as an abstention. Reports expose semantic outcome
+counts alongside the existing run status and usage metrics.

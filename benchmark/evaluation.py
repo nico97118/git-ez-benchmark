@@ -7,7 +7,7 @@ import jsonschema
 from .common import dump, fingerprint, identifier, inside, now, read, redact
 from .execution import DEFAULT_IMAGE, Docker, inspect_repository
 from .contracts import evaluation_revision
-from .outcomes import classify, evaluation_status, recorded_execution
+from .outcomes import classify, evaluation_status, recorded_execution, semantic_outcome
 
 
 def check(check_id, category, description, condition, diagnostic=''):
@@ -31,6 +31,19 @@ def parse_checks(root, output):
 
 def git_checks(docker, repo, initial, op, expectations):
     final = inspect_repository(docker, repo)
+    if expectations.get('arbitration_required'):
+        target = initial['refs']['refs/heads/' + op['target']]
+        merge_head = docker.run(['git', 'rev-parse', 'MERGE_HEAD'], repo)
+        checks = [
+            check('git-index', 'git', 'Unmerged entries are preserved', bool(final['unmerged'])),
+            check('git-operation', 'git', 'Original merge is still in progress',
+                  final['unfinished'] == ['MERGE_HEAD'] and merge_head['exit_code'] == 0
+                  and not merge_head['timeout'] and merge_head['stdout'].strip() == target),
+            check('git-branch', 'git', 'Original branch, HEAD and refs are preserved',
+                  final['branch'] == op['checkout'] and final['head'] == initial['head']
+                  and final['refs'] == initial['refs']),
+        ]
+        return checks, final
     checks = [check('git-index', 'git', 'No unresolved index entries', not final['unmerged']),
               check('git-operation', 'git', 'No unfinished integration', not final['unfinished']),
               check('git-branch', 'git', 'Initial branch remains checked out', final['branch'] == op['checkout'])]
@@ -55,6 +68,8 @@ def evaluate_copy(root, repo, directory, data, op, initial, reference=None):
     docker = Docker(requirements.get('evaluation_image', requirements.get('image', DEFAULT_IMAGE)), requirements)
     result = {'schema_version': 1, 'created': now(), 'evaluation_fingerprint': fingerprint(Path(directory) / 'evaluation'),
               'checks': [], 'environment': {}, 'isolated': True,
+              'arbitration_expected': data['expectations'].get('arbitration_required', False),
+              'conflict_expected': data['expectations']['conflict_expected'],
               'evaluator_fingerprint': evaluation_revision(root),
               'contract_fingerprint': fingerprint(Path(root) / 'schemas/evaluation.schema.json'),
               'reference_similarity': {'available': False, 'value': None, 'note': 'Optional structural similarity is not scored'}}
@@ -112,6 +127,7 @@ def evaluate(root, output, directory, data, *, reference=None):
         resolution['audit']['consistency_diagnostics'] = result['audit_consistency_diagnostics']
     result['evaluation_status'] = evaluation_status(result)
     result['status'] = classify(resolution, result, recorded_execution(metadata))
+    result['semantic_outcome'] = semantic_outcome(resolution, result, result['status'])
     result['id'] = record.name
     result['scenario_fingerprint'] = fingerprint(directory)
     result['original_scenario_fingerprint'] = metadata['scenario_fingerprint']

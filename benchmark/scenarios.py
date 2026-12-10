@@ -24,6 +24,9 @@ def discover(root, *, manifests=None):
         ids = [op['id'] for op in data['operations']]
         if len(ids) != len(set(ids)):
             raise ValueError('Duplicate operation ID')
+        if data['expectations'].get('arbitration_required'):
+            if not data['expectations']['conflict_expected'] or any(op['type'] != 'merge' for op in data['operations']):
+                raise ValueError('Arbitration scenarios require an expected merge conflict')
         repo = data['repository']
         required = 'setup' if repo['type'] == 'generated' else 'bundle'
         for relative in [repo.get(required, ''), data['evaluation']['entrypoint'], *([data['evaluation']['reference']] if data['evaluation'].get('reference') else [])]:
