@@ -58,7 +58,7 @@ class AuditTests(unittest.TestCase):
             value = observed(summary)
             self.assertEqual(value['state'], 'valid', (path, value))
             self.assertEqual(value['summary'], summary)
-        self.assertEqual(audit.PROVENANCE['commit'], '4b34e73556534fbd331b01243f274c5520410c96')
+        self.assertEqual(audit.PROVENANCE['commit'], '4f8501a589e8656c3977ffeac1dccc4728259f6c')
 
     def test_missing_incomplete_invalid_unsupported(self):
         before = audit.snapshot(self.repo)

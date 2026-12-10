@@ -127,6 +127,8 @@ it does not include the executable or a model client.
 Scenarios 018 and 019 expect a human decision for incompatible or
 undetermined functional intentions. A run succeeds when the public git-ez
 report identifies arbitration and the offline evaluator independently verifies
-the original Git conflict, including the index and file contents. A generic
-nonzero exit does not count as an abstention. Reports expose semantic outcome
-counts alongside the existing run status and usage metrics.
+the original merge, refs and exact index entries, including the unmerged
+alternatives. Partial working-tree edits and untracked files can remain when
+assistance stops. A generic nonzero exit does not count as an abstention.
+Reports expose semantic outcome counts alongside the existing run status and
+usage metrics.

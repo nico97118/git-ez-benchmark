@@ -8,7 +8,7 @@ from pathlib import Path
 from .common import digest, fingerprint
 
 EXECUTION_VERSION = 3
-EVALUATION_VERSION = 2
+EVALUATION_VERSION = 3
 
 
 def evaluation_revision(root):

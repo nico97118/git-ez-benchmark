@@ -51,7 +51,7 @@ class ActualBinaryQualification(unittest.TestCase):
         self.assertEqual(record['resolution']['audit']['state'], state, record)
         if verify:
             verify(record, requests)
-        return record
+        return output
 
     def test_clean_integration_reports_zero_model_usage(self):
         def verify(record, requests):
@@ -82,14 +82,18 @@ class ActualBinaryQualification(unittest.TestCase):
     def test_resolution_failure(self):
         self.execute_case('002', 'merge', [read_file(), {'text': 'Stopped without finish'}], 'RESOLUTION_FAILED', 'valid')
 
-    def test_expected_arbitration_restores_a_partial_edit(self):
+    def test_expected_arbitration_preserves_partial_edits(self):
         for sid, kind, question in [
             ('018', 'conflicting_intents', 'Should backorders be allowed?'),
             ('019', 'undetermined_intent', 'Which refund threshold applies?'),
         ]:
             with self.subTest(scenario=sid):
+                partial = b'# partial edit\n'
+                notes = b'Pending human decision.\n'
                 steps = [
-                    {'name': 'write_file', 'args': {'filePath': 'policy.py', 'content': '# partial edit\n'}},
+                    {'name': 'read_file', 'args': {'filePath': 'policy.py'}},
+                    {'name': 'write_file', 'args': {'filePath': 'policy.py', 'content': partial.decode()}},
+                    {'name': 'write_file', 'args': {'filePath': 'notes.txt', 'content': notes.decode()}},
                     {'name': 'request_arbitration', 'args': {
                         'kind': kind, 'ours_intent': 'First policy', 'theirs_intent': 'Second policy',
                         'reason': 'A functional decision is missing', 'question': question,
@@ -97,14 +101,19 @@ class ActualBinaryQualification(unittest.TestCase):
                 ]
 
                 def verify(record, requests):
-                    self.assertEqual(len(requests), 2)
+                    self.assertEqual(len(requests), 4)
                     self.assertEqual(record['semantic_outcome'], 'true_abstention')
                     self.assertEqual(record['evaluation_status'], 'PASS')
                     resolution = record['resolution']
                     self.assertEqual(resolution['exit_code'], 1)
                     self.assertEqual(resolution['failure_origin'], 'arbitration')
+                    summary = resolution['audit']['summary']
+                    self.assertEqual(summary['resolution']['arbitration_requests'], {kind: 1})
 
-                self.execute_case(sid, 'merge', steps, 'SUCCESS', 'valid', verify)
+                output = self.execute_case(sid, 'merge', steps, 'SUCCESS', 'valid', verify)
+                self.assertEqual((output / 'repository' / 'policy.py').read_bytes(), partial)
+                self.assertEqual((output / 'repository' / 'notes.txt').read_bytes(), notes)
+                self.cases[-1].update(semantic_outcome='true_abstention', partial_edits_preserved=True)
 
     def test_multi_stop_rebase(self):
         steps = [read_file(), write_file('def greeting(name):\n    return "Hi " + name.strip().title()\n'), finish(),
