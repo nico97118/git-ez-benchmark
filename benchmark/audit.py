@@ -168,6 +168,11 @@ def _summary(summary):
     # The public schema intentionally permits future optional fields. The public
     # report must not echo those or unrelated outer audit fields.
     result = _project(SCHEMA['$defs']['Summary'], summary)
+    requests = summary['resolution'].get('arbitration_requests')
+    if requests is not None:
+        result['resolution']['arbitration_requests'] = {
+            kind: requests[kind] for kind in ('conflicting_intents', 'undetermined_intent') if kind in requests
+        }
     failure = summary['outcome']['failure']
     if failure is not None:
         result['outcome']['failure'] = {k: failure[k] for k in ('category', 'code', 'stage', 'retryable')}

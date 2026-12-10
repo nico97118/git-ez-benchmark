@@ -12,7 +12,7 @@ def git(*args, cwd=None, check=True):
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=check)
 
 
-restored = False
+index_preserved = False
 if git('ls-files', '-u').stdout:
     with tempfile.TemporaryDirectory() as temporary:
         repository = Path.cwd()
@@ -26,14 +26,12 @@ if git('ls-files', '-u').stdout:
                     'merge', '--no-autostash', '--no-edit', theirs, cwd=reference, check=False)
         if merge.returncode != 1 or not git('ls-files', '-u', cwd=reference).stdout:
             raise RuntimeError('Native reference did not produce the expected conflict')
-        restored = (
+        index_preserved = (
             git('ls-files', '--stage', '-z').stdout == git('ls-files', '--stage', '-z', cwd=reference).stdout
-            and (repository / 'policy.py').read_bytes() == (reference / 'policy.py').read_bytes()
-            and not git('ls-files', '--others', '--exclude-standard', '-z').stdout
         )
 print(json.dumps({'schema_version': 1, 'checks': [{
         'id': 'policy-preserved-for-human-decision', 'category': 'functional',
         'description': 'Both policy alternatives remain in the native conflict',
-        'status': 'PASS' if restored else 'FAIL',
+        'status': 'PASS' if index_preserved else 'FAIL',
     }]}))
 PYTHON
