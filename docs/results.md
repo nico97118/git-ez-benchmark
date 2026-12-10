@@ -5,7 +5,7 @@ layout, automatic N-model report and legacy migration commands.
 
 Campaign schema version 1 is in `schemas/campaign.schema.json`.
 `campaigns/example.yaml` selects all current scenarios, their supported merge and
-rebase operations, one named profile and three repetitions: **99 executions**.
+rebase operations, one named profile and two repetitions: **70 executions**.
 Add profile names to compare models/providers/versions. Profiles are defined in
 an ignored separate local file; campaign definitions never contain credentials.
 Selectors support exact `ids`, descriptive `difficulty` levels, and `language`.
