@@ -20,8 +20,7 @@ def example(name='llm-success'):
 
 def envelope(summary=None, **extra):
     summary = summary if summary is not None else example()
-    return dict(schema_version=1,
-                execution_summary=summary, **extra)
+    return dict(schema_version=2, execution_summary=summary, **extra)
 
 
 def observed(summary=None):
@@ -58,19 +57,23 @@ class AuditTests(unittest.TestCase):
             value = observed(summary)
             self.assertEqual(value['state'], 'valid', (path, value))
             self.assertEqual(value['summary'], summary)
-        self.assertEqual(audit.PROVENANCE['commit'], '4f8501a589e8656c3977ffeac1dccc4728259f6c')
+            self.assertEqual(value['outer_schema_version'], 2)
+            self.assertEqual(value['summary_schema_version'], 1)
+            self.assertEqual(value['provenance'], audit.PROVENANCE)
 
     def test_missing_incomplete_invalid_unsupported(self):
         before = audit.snapshot(self.repo)
         self.assertEqual(audit.collect(before, self.repo, self.dest)['state'], 'missing')
         for data, expected in [
-            ({'schema_version': 1}, 'invalid'),
-            ({'schema_version': 4}, 'unsupported'),
-            ({'schema_version': 1, 'execution_summary': None}, 'invalid'),
+            ({'schema_version': 2}, 'invalid'),
+            (envelope() | {'schema_version': 2.0}, 'invalid'),
+            (envelope() | {'schema_version': 1}, 'unsupported'),
+            ({'schema_version': 2, 'execution_summary': None}, 'invalid'),
             (envelope(example() | {'schema_version': 2}), 'unsupported'),
             (envelope(example() | {'llm': {}}), 'invalid'),
             ({'schema_version': 5}, 'unsupported'),
             (envelope(example() | {'schema_version': True}), 'invalid'),
+            (envelope(example() | {'schema_version': 1.0}), 'invalid'),
         ]:
             self.assertEqual(audit.parse_report(json.dumps(data))['state'], expected)
         self.assertEqual(audit.parse_report('{broken')['state'], 'invalid')
@@ -96,7 +99,7 @@ class AuditTests(unittest.TestCase):
         path = self.run_file()
         with patch('benchmark.audit.MAX_FILE_BYTES', 10):
             self.assertEqual(audit.collect(before, self.repo, self.dest)['state'], 'collection_error')
-        raw = json.dumps(envelope()).replace('"schema_version": 1', '"schema_version": 1, "schema_version": 1', 1)
+        raw = json.dumps(envelope()).replace('"schema_version": 2', '"schema_version": 2, "schema_version": 2', 1)
         self.assertEqual(audit.parse_report(raw)['state'], 'invalid')
         output = self.root / 'historical'
         for name in ['a', 'b']:
@@ -217,6 +220,15 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(len(list((output / 'audit-imports').iterdir())), 2)
         self.assertEqual(source.read_bytes(), original)
 
+    def test_unsupported_reimport_preserves_selected_observation(self):
+        output = self.root / 'result'
+        source = output / 'journals/ez/audits' / example()['execution_id'] / 'report.json'
+        dump(source, envelope() | {'schema_version': 1})
+        previous = {'id': 'previous'}
+        dump(output / 'latest-audit.json', previous)
+        self.assertEqual(audit.reimport(output)['state'], 'unsupported')
+        self.assertEqual(read(output / 'latest-audit.json'), previous)
+
     def test_failed_collection_is_not_functional_failure(self):
         before = audit.snapshot(self.repo)
         self.run_file()
@@ -259,6 +271,30 @@ class MetricTests(unittest.TestCase):
         self.assertEqual(values['resolution.automatic_retries']['value'], 2)
         self.assertEqual(values['resolution.validation_driven_revisions']['value'], 2)
 
+    def test_recovered_proposal_still_requires_hidden_checks(self):
+        s = example()
+        s['resolution'].update(attempts=2, automatic_retries=1, validation_driven_revisions=1)
+        s['validation'].update(executions=2, failed=1, passed=1)
+        result = resolution(s)
+        values = metrics.values(result)
+        self.assertEqual(values['resolution.attempts']['value'], 2)
+        self.assertEqual(values['resolution.automatic_retries']['value'], 1)
+        self.assertEqual(values['resolution.validation_driven_revisions']['value'], 1)
+        self.assertEqual(values['validation.failed']['value'], 1)
+        evaluation = {'checks': [{'category': 'git', 'status': 'PASS'}, {'category': 'functional', 'status': 'PASS'}]}
+        self.assertEqual(classify(result, evaluation), 'SUCCESS')
+        evaluation['checks'][1]['status'] = 'FAIL'
+        self.assertEqual(classify(result, evaluation), 'FUNCTIONAL_FAILURE')
+
+    def test_aggregate_reports_the_observed_contract(self):
+        old = {'status': 'SUCCESS', 'resolution': resolution()}
+        previous = {'outer_schema_version': 1, 'summary_schema_version': 1}
+        old['resolution']['audit'].update(outer_schema_version=1, provenance=previous)
+        current = {'status': 'SUCCESS', 'resolution': resolution()}
+        self.assertEqual(metrics.aggregate([old], 1)['contract'], previous)
+        self.assertEqual(metrics.aggregate([current], 1)['contract'], audit.PROVENANCE)
+        self.assertIsNone(metrics.aggregate([current, old], 2)['contract'])
+
     def test_failure_categories_and_external_precedence(self):
         for category, expected in [('provider', 'PROVIDER_ERROR'), ('git', 'RESOLUTION_FAILED'), ('resolution', 'RESOLUTION_FAILED'),
                                    ('validation', 'RESOLUTION_FAILED'), ('configuration', 'INFRASTRUCTURE_ERROR'),
@@ -275,8 +311,8 @@ class MetricTests(unittest.TestCase):
         self.assertEqual(classify(resolution(), good), 'RESOLUTION_FAILED')
         s = example('provider-failure')
         s['outcome']['failure']['category'] = 'validation'
-        s['outcome']['integration_completed'] = True
-        self.assertEqual(classify(resolution(s, code=1), {'checks': [{'category': 'git', 'status': 'PASS'}, {'category': 'functional', 'status': 'PASS'}]}), 'RESOLUTION_FAILED')
+        s['validation'].update(executions=1, failed=1)
+        self.assertEqual(metrics.failure_origin(resolution(s, code=1)), 'validation')
         self.assertEqual(metrics.failure_origin(resolution(s, code=2)), 'unknown')
         self.assertTrue(audit.consistency(observed(), {'exit_code': 0}, {'unfinished': ['rebase-merge']}, {'type': 'rebase'}))
 

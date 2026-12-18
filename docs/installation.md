@@ -45,9 +45,10 @@ the CA changes; building the foundation without `--ca-bundle` restores the defau
 public trust store. The resulting image identity is recorded in benchmark runs.
 
 This project targets the current **git-ez-go** CLI, not the legacy Python project.
-Use a build with `--assume-yes`, single-command `--check`, and compact execution
-reports (git-ez main at `a8fdaa1` or a newer compatible build). See
-[audit observability](audit-observability.md).
+Use a build with proposal checks and compact execution reports v2, as in
+[git-ez PR #55](https://github.com/nico97118/git-ez/pull/55).
+See the [pinned revision](../schemas/vendor/git-ez/provenance.json) and
+[audit contract](audit-observability.md).
 
 Supply a released Linux executable or cross-compile in a separate git-ez-go
 checkout, following its own toolchain instructions. For example, from that
@@ -73,6 +74,8 @@ The ignored `profiles.local.yaml` has a single `profiles` list; see
 through native `git config ez.KEY` without a second LLM abstraction. Objects are
 serialized as JSON for settings such as `requestOptions`. The benchmark quotes
 check arguments individually before passing one shell command to git-ez.
+Use a visible check only if it applies at every assisted conflict stop.
+Git-ez may send its diagnostic to the model. Keep hidden tests separate.
 Configuration errors from git-ez remain visible. API keys and runtime-control environment names are
 rejected in profiles. Use `credential_env`, never an inline key, URL credential,
 query token or key in a requestOptions object. No dotenv file is loaded.
