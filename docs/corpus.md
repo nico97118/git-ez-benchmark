@@ -1,7 +1,7 @@
 # Scenario corpus
 
 The corpus mixes small baseline exercises with production-inspired synthetic
-maintenance histories. All fixtures remain self-contained: no download, model,
+maintenance histories and two original Git histories. All fixtures remain self-contained: no download, model,
 API credentials, or package installation is needed during qualification.
 Scenarios 011–017 and 021 use a separately built toolchain image.
 Use the Go implementation of git-ez for actual model runs.
@@ -29,9 +29,29 @@ Use the Go implementation of git-ez for actual model runs.
 | 019 | Python | 2 | merge | Missing refund threshold requiring arbitration |
 | 020 | Python | 3 | merge, rebase | Queue timeouts and structured job failure reporting |
 | 021 | JavaScript | 3 | merge, rebase | Custom query separators and percent decoding |
+| 022 | Python | 5 | merge | Derangements, type exports and strict sampling across a release |
+| 023 | Python | 5 | merge | Python 3.10 migration, public API removal and streaming tails |
 
-The 21 scenarios cover 39 operations across eleven language/template classifications.
+The 23 scenarios cover 41 operations across eleven language/template classifications.
 Difficulty describes the task and does not weight the score.
+
+## Historical merges
+
+[022](../scenarios/022-derangements-release/README.md) and
+[023](../scenarios/023-python310-recipes/README.md) replay the exact parents of
+two more-itertools merges. Each standalone bundle contains the original
+ancestry, including upstream tests and intermediate merges. Only the selected
+bundle is cloned. The later history includes the earlier merge, so these cases
+are related observations. Neither bundle includes its own resolution.
+
+```sh
+./bench list --difficulty 5
+./bench run --difficulty 5 --profile local-qwen --dry-run
+```
+
+The example YAML limits difficulty to levels 1–4. Omit it for this selection.
+Both historical cases are merge-only. Rebasing would replay a different
+sequence and require separate references.
 
 ## Reductions of historical conflicts
 
@@ -94,7 +114,7 @@ are never modified by these compilation artifacts.
 ./bench run --campaign campaigns/example.yaml --profile local-qwen --dry-run
 ```
 
-The example campaign automatically discovers these scenarios. With one profile
+The example campaign automatically discovers levels 1–4. With one profile
 and two repetitions its matrix has **78 executions**. Review
 the dry-run before explicitly starting a paid campaign. Two profiles require two
 independent launches, each below the default limit of 100. Existing campaigns and
@@ -103,9 +123,7 @@ does not add observations to past campaigns or make different corpora directly
 comparable.
 
 See [scenario authoring](scenarios.md) for the hidden evaluation contract and
-[reading reports side by side](comparisons.md) for comparison criteria. Real historical
-cases can later be curated as immutable Git bundles, subject to licensing and
-reference/test isolation review.
+[reading reports side by side](comparisons.md) for comparison criteria.
 
 ## Earlier qualification evidence: scenarios 001–010 (2026-11-29)
 

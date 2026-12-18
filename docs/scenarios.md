@@ -83,7 +83,7 @@ commits, refs/tags, hidden tests, generation scripts, reflogs or dangling refere
 objects. Deleting a solution branch is insufficient: inspect **all** objects via
 `git cat-file --batch-all-objects` and `git fsck --no-reflogs --unreachable`. Never
 use a moving remote revision. Respect upstream licensing when adding real-world
-scenarios; none are imported in the initial corpus. Git bundles and scenarios are
+scenarios. See the [historical merges](corpus.md#historical-merges). Git bundles and scenarios are
 trusted reviewed definitions; the engine cannot prove the absence of semantic
 answer leakage in arbitrary imported code/history.
 
