@@ -1,5 +1,8 @@
 # Campaigns, reports and results
 
+Each campaign produces a portable `report.json` and an offline `report.html`.
+Run `./bench report /path/to/report.json` to recreate the HTML from that file alone.
+
 See [grouped storage and model comparisons](comparisons.md) for the current
 layout, automatic N-model report and legacy migration commands.
 
