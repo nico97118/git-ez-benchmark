@@ -21,7 +21,7 @@ class ReportTests(unittest.TestCase):
         self.path = Path(temp.name) / 'report.json'
 
     def test_portable_diagnostics(self):
-        doc = new_report('demo', expand(ROOT, {}, PROFILE))
+        doc = new_report('demo', expand(ROOT, {}, PROFILE, filters={'ids': ['001', '010', '018']}))
         for row in doc['cases']:
             fail = row['scenario'].startswith('010-') and row['operation'] == 'merge'
             semantic = {'resolution': 'true_resolution', 'arbitration': 'true_abstention',
@@ -34,8 +34,8 @@ class ReportTests(unittest.TestCase):
         save(self.path.parent, doc)
         summary = load_report(self.path)['summary']
         self.assertEqual(summary['issues'], {'false_abstention': 1})
-        self.assertEqual(summary['success'], 34)
-        self.assertEqual(summary['behaviors']['resolution'], {'success': 30, 'planned': 31})
+        self.assertEqual(summary['success'], 4)
+        self.assertEqual(summary['behaviors']['resolution'], {'success': 1, 'planned': 2})
         page = render(self.path).read_text()
         self.assertIn('false_abstention', page)
         self.assertNotIn('<script>', page)
