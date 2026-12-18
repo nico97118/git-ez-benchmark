@@ -119,6 +119,28 @@ class StorageTests(StorageFixture, unittest.TestCase):
                 self.context(bad)
         self.assertFalse(inspect.called)
 
+    def test_proposal_check_budget_is_shared_across_models(self):
+        profiles = copy.deepcopy(self.profiles)
+        for profile in profiles.values():
+            profile['check'] = ['make', 'test']
+            profile['settings']['validationAttempts'] = 2
+        a, b = profiles['a'], profiles['b']
+        self.assertEqual(limits({}, a)['agent']['validationAttempts'], 2)
+        self.assertNotIn('validationAttempts', configuration(a)['settings'])
+        b['settings'].pop('validationAttempts')
+        b['settings']['validationattempts'] = 4
+        with patch('benchmark.execution.Docker.inspect') as inspect:
+            with self.assertRaisesRegex(ValueError, 'share resolution limits'):
+                self.context(profiles)
+        inspect.assert_not_called()
+
+    def test_ambiguous_budget_cannot_depend_on_serialized_key_order(self):
+        profile = self.profiles['a']
+        profile['check'] = ['make', 'test']
+        profile['settings'].update(validationattempts=4, validationAttempts=2)
+        with self.assertRaisesRegex(ValueError, 'Duplicate case-insensitive'):
+            limits({}, profile)
+
     def test_configuration_identity_ignores_alias_and_credentials(self):
         profile = self.profiles['a']
         changed = profile | {'name': 'alias', 'credential_env': 'PRIVATE_ENV', 'executable': '/different/path'}

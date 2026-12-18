@@ -2,9 +2,9 @@
 from collections import Counter, defaultdict
 from pathlib import Path
 from .common import read, inside
-from .storage import linked_run
+from .storage import configuration, group_of, linked_run
 from . import metrics as audit_metrics
-from .compatibility import compatibility
+from .compatibility import compatibility, load_group, reference_errors, validate_matrix
 from .outcomes import OUTCOMES, classify, execution_status, evaluation_status, recorded_execution, semantic_outcome
 
 
@@ -129,18 +129,20 @@ def report(root, path, group=None):
 
 
 def compare(root, left_path, right_path):
+    group = group_of(left_path)
+    if group != group_of(right_path):
+        raise ValueError('Cannot compare different corpus or executable groups')
+    corpus = None
+    if group:
+        _, identity, corpus = load_group(root, left_path)
+        cases = {(case['scenario'], case['operation']['id']): case for case in corpus['cases']}
+
     def records(path):
         campaign_path = Path(path)
         c = read(campaign_path / 'campaign.json')
         groups = defaultdict(list)
-        from .storage import group_of
-        reference = None
-        if group_of(campaign_path):
-            from .compatibility import load_group, validate_matrix
-            _, identity, corpus = load_group(root, campaign_path)
-            cases = {(case['scenario'], case['operation']['id']): case for case in corpus['cases']}
+        if corpus:
             validate_matrix(c, cases)
-            reference = identity, corpus, cases
         for row in c['matrix']:
             groups[(row['scenario'], row['operation'])]  # Preserve planned-but-missing pairs.
         for r in c['runs']:
@@ -150,27 +152,20 @@ def compare(root, left_path, right_path):
                 row = c['matrix'][r['matrix_index']]
                 record['_repetition'] = row['repetition']
                 record['_profile'] = row['profile']
-                if reference:
-                    from .compatibility import reference_errors
-                    from .storage import configuration
-                    identity, corpus, cases = reference
+                if corpus:
                     record['_reference_errors'] = reference_errors(
                         record, cases[(row['scenario'], row['operation'])], identity,
-                        configuration(c['profiles'][row['profile']]), corpus)
+                        configuration(c['profiles'][row['profile']], corpus), corpus)
                     if record['_reference_errors']:
                         record['status'] = 'INFRASTRUCTURE_ERROR'
                 groups[(record['scenario']['id'], record['operation']['id'])].append(record)
         return c, groups
-    from .storage import group_of
-    left_group, right_group = group_of(left_path), group_of(right_path)
-    if left_group != right_group:
-        raise ValueError('Cannot compare different corpus or executable groups')
     lc, left = records(left_path)
     rc, right = records(right_path)
     pairs = []
     for pair in sorted(set(left) | set(right)):
         a, b = left.get(pair, []), right.get(pair, [])
-        differences = sorted({d for x in a for y in b for d in compatibility(x, y)} |
+        differences = sorted({d for x in a for y in b for d in compatibility(x, y, corpus)} |
                              {d for record in a + b for d in record.get('_reference_errors', [])})
         if not a or not b:
             differences.append('missing executions on one or both sides')
@@ -186,7 +181,7 @@ def compare(root, left_path, right_path):
         amap = {r['_repetition']: r for r in a} if not mixed else {}
         bmap = {r['_repetition']: r for r in b} if not mixed else {}
         matched = sorted(set(amap) & set(bmap))
-        usable = [i for i in matched if not compatibility(amap[i], bmap[i])
+        usable = [i for i in matched if not compatibility(amap[i], bmap[i], corpus)
                   and not amap[i].get('_reference_errors') and not bmap[i].get('_reference_errors')]
         paired = audit_metrics.paired([amap[i] for i in usable], [bmap[i] for i in usable], max(lp, rp))
         paired['matching'] = 'repetition within scenario-operation; one profile per campaign side'

@@ -75,6 +75,7 @@ def legacy_reference(campaign, records, inventories):
     if not all(binary.values()):
         raise ValueError('Missing executable version or SHA-256')
     cases, revisions, contracts = [], set(), set()
+    corpus = {'schema_version': 1, 'cases': cases}
     for item in candidates[0]:
         data = item['data']
         for op in data['operations']:
@@ -94,15 +95,15 @@ def legacy_reference(campaign, records, inventories):
                                  'language': data['language'], 'conflict_expected': data['expectations']['conflict_expected'],
                                  'operation': op, 'scenario_fingerprint': item['scenario_fingerprint'],
                                  'evaluation_fingerprint': item['evaluation_fingerprint'], 'initial': r['initial'],
-                                 'limits': limits(data, r['profile'], r['resolution']['timeout_seconds']),
+                                 'limits': limits(data, r['profile'], r['resolution']['timeout_seconds'], corpus=corpus),
                                  'resolution_image': image(env), 'evaluation_image': image(ee)})
             if any(v != variants[0] for v in variants):
                 raise ValueError('Conflicting reference conditions in historical campaign')
             cases.append(variants[0])
     if len(revisions) != 1 or len(contracts) != 1 or None in revisions or None in contracts:
         raise ValueError('Mixed or missing evaluator identity')
-    return {'schema_version': 1, 'evaluation_revision': next(iter(revisions)),
-            'evaluation_contract': next(iter(contracts)), 'cases': cases}, binary
+    corpus.update(evaluation_revision=next(iter(revisions)), evaluation_contract=next(iter(contracts)))
+    return corpus, binary
 
 
 def managed(path, filename):
@@ -198,7 +199,7 @@ def migrate(root, apply=False, prune=False):
                 dump(target / 'metadata.json', metadata)
             shutil.copy2(destination / 'campaign.json', destination / 'migration-original-campaign.json')
             campaign.update(corpus_id=digest(corpus), group_id=group.name, comparative=True, executable=executable,
-                            configurations={name: configuration(p) for name, p in campaign['profiles'].items()})
+                            configurations={name: configuration(p, corpus) for name, p in campaign['profiles'].items()})
             campaign['runs'] = [link | {'path': 'runs/' + link['id']} for link in campaign['runs']]
             dump(destination / 'campaign.json', campaign)
             dump(destination / 'migration.json', {'source': path.name, 'verified_run_ids': [p.name for p in sources], 'campaign_digest': tree_digest(path), 'run_digests': {p.name: tree_digest(p) for p in sources}})
@@ -232,7 +233,7 @@ def migrate(root, apply=False, prune=False):
                         continue
                     e = r.get('evaluation') or {}
                     if (all(r.get(k) == case[k] for k in ('scenario_fingerprint','evaluation_fingerprint','initial'))
-                        and limits(r['scenario'],r['profile'],r.get('resolution',{}).get('timeout_seconds')) == case['limits']
+                        and limits(r['scenario'], r['profile'], r.get('resolution', {}).get('timeout_seconds'), corpus=corpus) == case['limits']
                         and r.get('environment',{}).get('id') == case['resolution_image']['id']
                         and e.get('environment',{}).get('id') == case['evaluation_image']['id']
                         and e.get('evaluator_fingerprint') == corpus['evaluation_revision']
