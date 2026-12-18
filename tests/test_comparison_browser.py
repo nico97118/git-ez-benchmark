@@ -62,6 +62,50 @@ document.body.textContent = JSON.stringify({initial,filtered,investigated,empty,
 
 @unittest.skipUnless(os.getenv('BENCH_CHROME'), 'Set BENCH_CHROME to run browser parity tests')
 class BrowserTests(unittest.TestCase):
+    def probe(self, page, probe):
+        root = page.parent
+        page.write_text(page.read_text().replace('</html>', '<script>'+probe+'</script></html>'))
+        output = subprocess.run([os.environ['BENCH_CHROME'], '--headless', '--disable-background-networking',
+                                 f'--user-data-dir={root}/profile', '--dump-dom', page.as_uri()],
+                                check=True, capture_output=True, text=True, timeout=30)
+        return json.loads(output.stdout.split('<body>', 1)[1].split('</body>', 1)[0])
+
+    def test_launch_keeps_unfinished_repetitions_in_the_denominator(self):
+        from benchmark import views
+        from benchmark.report import new_report
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        plan = expand(ROOT, {'repetitions': 2}, PROFILE, filters={'ids': ['001']})
+        doc = new_report('partial', plan)
+        probe = """
+        const scores = () => Array.from(document.querySelector('#results tbody tr').cells, cell => cell.textContent)
+        const initial = scores()
+        document.querySelector('#matrix button').click()
+        const rows = document.querySelectorAll('summary.run-line').length
+        const meters = Array.from(document.querySelectorAll('.verdicts tr:not([hidden]) meter'), m => m.value)
+        const control = [...document.querySelectorAll('label')].find(l => l.firstChild.data === 'State').querySelector('select')
+        control.value = 'pending'
+        control.dispatchEvent(new Event('change'))
+        const matches = document.querySelectorAll('#matrix button').length
+        const filtered = scores()
+        document.body.textContent = JSON.stringify({initial,filtered,rows,meters,matches})
+        """
+        for started in (False, True):
+            if started:
+                finish(doc['cases'][0], {'status': 'SUCCESS'})
+                doc['cases'][1]['state'] = 'interrupted'
+            save(root, doc)
+            source = root / 'report.json'
+            original = source.read_bytes()
+            snapshot = self.probe(views.render(source), probe)
+            self.assertEqual(source.read_bytes(), original)
+            count = '1/4' if started else '0/4'
+            self.assertEqual(snapshot['initial'], ['Overall', '25.0%' if started else '0.0%', count, count])
+            self.assertEqual(snapshot['filtered'], snapshot['initial'])
+            self.assertEqual(snapshot['rows'], 2)
+            self.assertEqual(snapshot['meters'], [1, 0] if started else [])
+            self.assertEqual(snapshot['matches'], 1 if started else 2)
+
     def test_comparison_parity(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         paths = []
@@ -85,11 +129,7 @@ class BrowserTests(unittest.TestCase):
         result = compare(paths)
         page = root / 'comparison.html'
         render(result, paths, page, False)
-        page.write_text(page.read_text().replace('</html>', '<script>'+PROBE+'</script></html>'))
-        output = subprocess.run([os.environ['BENCH_CHROME'], '--headless', '--disable-background-networking',
-                                 f'--user-data-dir={root}/profile', '--dump-dom', page.as_uri()],
-                                check=True, capture_output=True, text=True, timeout=30)
-        snapshots = json.loads(output.stdout.split('<body>', 1)[1].split('</body>', 1)[0])
+        snapshots = self.probe(page, PROBE)
         initial = snapshots['initial']
         repetitions = snapshots['repetitions']
         self.assertEqual(len(repetitions), 5)
