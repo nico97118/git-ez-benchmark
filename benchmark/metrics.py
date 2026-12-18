@@ -1,7 +1,7 @@
-"""Metric semantics and complete-only populations shared by reports/comparisons."""
+"""Metric semantics and complete-only populations for individual reports."""
 from collections import Counter
 import statistics
-from .audit import TOKENS, STATES, consistency
+from .audit import TOKENS, consistency
 
 COUNTERS = {
     'conflicts': ('encountered', 'files', 'resolved_by_llm', 'unresolved'),
@@ -77,16 +77,6 @@ def values(resolution, evaluation=None):
     return result
 
 
-def legacy_metrics(resolution):
-    v = values(resolution)
-    def complete(name):
-        return v[name]['value'] if v[name]['status'] == 'complete' else None
-    # Do not change the meaning of old ambiguous request/retry slots.
-    return {'llm_requests': None, 'conflicts': complete('conflicts.encountered'),
-            'input_tokens': complete('input_tokens'), 'output_tokens': complete('output_tokens'),
-            'cost': None, 'retries': None}
-
-
 def integration_complete(record):
     e = record.get('evaluation') or {}
     if e.get('arbitration_expected'):
@@ -96,66 +86,16 @@ def integration_complete(record):
     return bool(checks) and all(c['status'] == 'PASS' for c in checks)
 
 
-def aggregate(records, planned):
-    audits = [r.get('resolution', {}).get('audit') or {} for r in records]
-    states = Counter(a.get('state', 'missing') for a in audits)
-    contracts = [a.get('provenance') for a in audits if a.get('state') == 'valid']
-    contract = contracts[0] if contracts and all(c == contracts[0] for c in contracts) else None
-    states['missing'] += planned - len(records)
-    observations = [(r, values(r.get('resolution', {}), r.get('evaluation'))) for r in records]
-    aggregates = {}
-    for name in NAMES:
-        coverage = Counter()
-        complete, partial, successful, failed = [], [], [], []
-        for record, metrics in observations:
-            value = metrics[name]
-            coverage[value['status']] += 1
-            if value['status'] == 'complete':
-                complete.append(value['value'])
-                (successful if record['status'] == 'SUCCESS' else failed).append(value['value'])
-            elif value['status'] == 'partial':
-                partial.append(value['value'])
-        coverage['unavailable'] += planned - len(records)
-        aggregates[name] = {
-            'population': 'complete observations only; partial values are separate subtotals',
-            'coverage': {s: coverage[s] for s in ['complete', 'partial', 'unavailable', 'not_applicable']},
-            'denominator': planned, 'known_zero': complete.count(0),
-            'complete': {'statistics': stats(complete), 'sum': sum(complete) if complete else None},
-            'partial_subtotals': {'statistics': stats(partial), 'sum': sum(partial) if partial else None},
-            'successful_complete': {'statistics': stats(successful), 'sum': sum(successful) if successful else None},
-            'failed_complete': {'statistics': stats(failed), 'sum': sum(failed) if failed else None},
-        }
-    origins = Counter(failure_origin(r.get('resolution', {'exit_code': 125})) for r in records)
-    completed = sum(integration_complete(r) for r in records)
-    inspected = sum(bool(checks := [c for c in (r.get('evaluation') or {}).get('checks', []) if c['category'] == 'git' and c.get('mandatory', True)])
-                    and all(c['status'] in {'PASS', 'FAIL'} for c in checks) for r in records)
-    return {'contract': contract, 'states': {s: states[s] for s in STATES}, 'metrics': aggregates,
-            'failure_categories': {k: origins[k] for k in ['provider', 'resolution', 'git', 'configuration', 'validation', 'interruption', 'internal', 'unknown']},
-            'integration_completion': {'numerator': completed, 'denominator': planned,
-                                       'rate': completed / planned if planned else None, 'inspected': inspected,
-                                       'unknown': planned - inspected, 'failed_checks': inspected - completed}}
-
-
-def paired(left, right, planned_pairs):
-    """Repetition pairs, never Cartesian products or complete-vs-partial totals."""
-    output = {}
-    compatible_pairs = []
-    for a, b in zip(left, right):
-        aa = a.get('resolution', {}).get('audit') or {}
-        bb = b.get('resolution', {}).get('audit') or {}
-        compatible = aa.get('state') == bb.get('state') == 'valid' and aa.get('provenance') == bb.get('provenance') and not aa.get('consistency_diagnostics') and not bb.get('consistency_diagnostics')
-        if compatible:
-            compatible = aa['summary']['operation']['type'] == bb['summary']['operation']['type']
-        compatible_pairs.append((a, b, compatible))
-    for name in NAMES:
-        av, bv = [], []
-        for a, b, compatible in compatible_pairs:
-            if not compatible and name not in {'wall_seconds', 'evaluation_seconds'}:
-                continue
-            x, y = values(a.get('resolution', {}), a.get('evaluation'))[name], values(b.get('resolution', {}), b.get('evaluation'))[name]
-            if x['status'] == y['status'] == 'complete':
-                av.append(x['value'])
-                bv.append(y['value'])
-        output[name] = {'complete_pairs': len(av), 'planned_pairs': planned_pairs,
-                        'left': stats(av), 'right': stats(bv), 'right_minus_left': stats([b-a for a, b in zip(av, bv)])}
-    return {'semantic_compatible_pairs': sum(c for _, _, c in compatible_pairs), 'metrics': output}
+def aggregate(rows):
+    """Keep unknown observations and partial subtotals out of complete populations."""
+    result = {}
+    for key in ('input_tokens', 'output_tokens', 'llm.model_calls', 'resolution.attempts',
+                'wall_seconds', 'evaluation_seconds'):
+        samples = [row.get('metrics', {}).get(key, metric()) for row in rows]
+        complete = [m['value'] for m in samples if m['status'] == 'complete']
+        partial = [m['value'] for m in samples if m['status'] == 'partial']
+        result[key] = {'coverage': dict(Counter(m['status'] for m in samples)),
+                       'complete': stats(complete),
+                       'sum': sum(complete) if complete else None,
+                       'partial_subtotal': sum(partial) if partial else None}
+    return result

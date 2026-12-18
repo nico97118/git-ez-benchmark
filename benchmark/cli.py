@@ -6,7 +6,7 @@ import jsonschema
 import yaml
 from pathlib import Path
 from .common import read
-from .storage import locate
+from .storage import locate, safe_path
 from .scenarios import discover, load, operation, profiles, scenario, select, behavior
 
 
@@ -53,17 +53,10 @@ def parser():
     evaluate.add_argument('result')
     import_audit = commands.add_parser('import-audit', help='Append an offline audit import from retained evidence')
     import_audit.add_argument('result')
+    import_audit.add_argument('case', help='Case ID in this launch')
     report = commands.add_parser('report')
     report.add_argument('result')
     report.add_argument('--json', action='store_true')
-    report.add_argument('--group-by', choices=['model', 'provider', 'version', 'scenario', 'difficulty', 'operation'])
-    commands.add_parser('groups', help='List corpus/git-ez groups available for model comparisons')
-    migrate = commands.add_parser('migrate-results', help='Preview legacy import and unclassifiable run cleanup')
-    migrate.add_argument('--apply', action='store_true')
-    migrate.add_argument('--prune', action='store_true')
-    compare = commands.add_parser('compare')
-    compare.add_argument('left')
-    compare.add_argument('right')
     return p
 
 
@@ -141,35 +134,27 @@ def main(argv=None):
             return int(document['summary']['success'] != document['summary']['planned'])
         elif args.command == 'import-audit':
             from .audit import reimport
-            print(json.dumps(reimport(locate(root, args.result)), indent=2))
+            from .report import load_report
+            source = locate(root, args.result)
+            document = load_report(source / 'report.json')
+            if document['kind'] != 'run' or not any(row['id'] == args.case for row in document['cases']):
+                raise ValueError('Unknown case in launch')
+            evidence = safe_path(root, source / 'artifacts' / args.case)
+            for name in ('resolution.json', 'audit-imports'):
+                safe_path(root, evidence / name)
+            print(json.dumps(reimport(evidence), indent=2))
         elif args.command == 'report':
-            if Path(args.result).is_file():
-                from .views import render
-                print(render(Path(args.result)))
-                return 0
-            from .reporting import report, terminal
-            output = locate(root, args.result)
-            if (output / 'group.json').is_file():
-                from .comparison import generate
-                group, document = generate(root, output)
-                print(json.dumps(document, indent=2) if args.json else f'{document["model_count"]} models, {document["configuration_count"]} configurations\n{group / "report.html"}\n{group / "report.json"}')
+            from .report import load_report
+            from .views import render, terminal
+            path = Path(args.result)
+            if not path.is_file():
+                path = locate(root, args.result) / 'report.json'
+            document = load_report(path)
+            if args.json:
+                print(json.dumps(document, indent=2))
             else:
-                document = report(root, output, args.group_by)
-                print(json.dumps(document, indent=2) if args.json else terminal(document))
-        elif args.command == 'groups':
-            from .storage import result_directories
-            for output in result_directories(root):
-                if (output / 'group.json').is_file():
-                    print(output.relative_to(root / 'results'))
-        elif args.command == 'migrate-results':
-            from .migration import migrate
-            print(json.dumps(migrate(root, args.apply, args.prune), indent=2))
-        elif args.command == 'compare':
-            from .reporting import compare
-            from .storage import group_of
-            if group_of(locate(root, args.left)) is None or group_of(locate(root, args.right)) is None:
-                raise ValueError('Migrate legacy campaigns first; use report GROUP for the full model comparison')
-            print(json.dumps(compare(root, locate(root, args.left), locate(root, args.right)), indent=2))
+                print(terminal(document))
+                print(render(path))
     except (ValueError, KeyError, OSError, RuntimeError, jsonschema.ValidationError, yaml.YAMLError) as error:
         print(f'Error: {error}', file=sys.stderr)
         return 2

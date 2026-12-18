@@ -5,6 +5,7 @@ from pathlib import Path
 import jsonschema
 
 from . import metrics
+from .audit import PROVENANCE
 from .common import digest, dump, now, read
 from .scenarios import behavior
 
@@ -25,16 +26,14 @@ def new_report(name, plan):
     return {'schema_version': 1, 'id': name, 'created': now(), 'kind': 'run',
             'profile': {key: profile[key] for key in ('name', 'provider', 'model')},
             'settings_digest': digest(profile.get('settings', {})),
+            'endpoint_digest': digest(profile.get('endpoint')), 'audit_contract': PROVENANCE['sha256'],
             'network': profile.get('network', 'bridge'), 'cases': rows}
 
 
 def pin(document, context):
-    corpus = context['corpus']
-    binary = context['binaries'][document['profile']['name']]
-    document['binary'] = {key: binary[key] for key in ('version', 'sha256')}
-    document['execution_contract'] = corpus['execution_contract']
-    document['evaluation_revision'] = corpus['evaluation_revision']
-    cases = {(c['scenario'], c['operation']['id']): c for c in corpus['cases']}
+    for key in ('binary', 'execution_contract', 'evaluation_revision'):
+        document[key] = context[key]
+    cases = {(c['scenario'], c['operation']['id']): c for c in context['cases']}
     for row in document['cases']:
         case = cases[row['scenario'], row['operation']]
         limits = case['limits'].copy()
@@ -51,11 +50,22 @@ def finish(row, record):
     checks = evaluation.get('checks', [])
     observed = record.get('semantic_outcome')
     if not observed:
-        observed = 'clean' if record['status'] == 'SUCCESS' else 'undetermined'
+        if record['status'] == 'SUCCESS':
+            observed = 'clean'
+        elif resolution.get('exit_code') == 0 and metrics.integration_complete(record):
+            observed = 'integrated'
+        else:
+            observed = 'undetermined'
     git = [c for c in checks if c['category'] == 'git' and c.get('mandatory', True)]
     inspected = git and all(c['status'] in ('PASS', 'FAIL') for c in git)
+    functional = [c for c in checks if c['category'] in ('functional', 'validity') and c.get('mandatory', True)]
+    evaluable = (functional and record['status'] != 'INFRASTRUCTURE_ERROR' and not evaluation.get('error')
+                 and all(c['status'] == 'PASS' for c in git)
+                 and all(c['status'] in ('PASS', 'FAIL') for c in functional))
+    origin = resolution.get('failure_origin') if record['status'] == 'RESOLUTION_FAILED' else None
     row.update(state='completed', status=record['status'], observed=observed,
-               reason=record.get('semantic_outcome') or record['status'],
+               reason=record.get('semantic_outcome') or origin or record['status'],
+               functional=all(c['status'] == 'PASS' for c in functional) if evaluable else None,
                integrated=metrics.integration_complete(record) if inspected else None,
                audit=(resolution.get('audit') or {}).get('state', 'missing'),
                checks=[{k: c[k] for k in ('id', 'category', 'status')} for c in checks
@@ -70,7 +80,10 @@ def summarize(rows):
     for expected in BEHAVIORS:
         group = [r for r in rows if r['expected'] == expected]
         groups[expected] = {'planned': len(group), 'success': sum(r.get('status') == 'SUCCESS' for r in group)}
-    return {'planned': len(rows), 'completed': len(completed), 'success': counts['SUCCESS'],
+    functional = [r['functional'] for r in completed if r.get('functional') is not None]
+    return {'functional': {'success': sum(functional), 'evaluable': len(functional)},
+            'usage': metrics.aggregate(rows),
+            'planned': len(rows), 'completed': len(completed), 'success': counts['SUCCESS'],
             'behaviors': groups, 'outcomes': dict(counts),
             'issues': dict(Counter(r['reason'] for r in completed if r['status'] != 'SUCCESS'))}
 
@@ -84,6 +97,9 @@ def load_report(path):
     document = read(path)
     VALIDATOR.validate(document)
     rows = document['cases']
-    if len({r['id'] for r in rows}) != len(rows) or document['summary'] != summarize(rows):
+    slots = {(r['scenario'], r['operation'], r['repetition']) for r in rows}
+    if (len(slots) != len(rows) or len({r['id'] for r in rows}) != len(rows)
+            or any(r['profile'] != document['profile']['name'] for r in rows)
+            or document['summary'] != summarize(rows)):
         raise ValueError('Inconsistent report')
     return document

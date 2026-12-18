@@ -72,7 +72,7 @@ Image construction needs network access. Qualification uses local fixtures and
 installed toolchains, with no provider credentials or package downloads.
 See [installation and troubleshooting](docs/installation.md).
 
-## Run and compare models
+## Run a benchmark
 
 Provide a Linux git-ez binary matching Docker's architecture; a native macOS
 binary cannot run in the container. Nothing downloads or replaces it automatically.
@@ -85,18 +85,17 @@ cp profiles.example.yaml profiles.local.yaml
 # The next two commands invoke your configured model and may incur charges:
 ./bench run 004 --operation rebase --profile local-qwen
 ./bench run --campaign campaigns/example.yaml --profile local-qwen
-./bench groups
-./bench report CORPUS_PATH/GIT_EZ_GROUP
+# Use the launch ID printed by bench run.
+./bench report RUN_ID
 ```
 
 Use one `--profile` per launch. See [selection filters](docs/scenarios.md#selecting-operations)
 and [campaign migration](docs/results.md) for YAML examples.
 
 The example campaign plans **70 executions per profile** (35 cases × 2 repetitions).
-The dry run requires no executable or model connection. `groups` prints paths to
-use with `report`, which writes `report.json` and `report.html` offline. Comparisons
-keep model configurations distinct and require the same corpus, environment and
-exact git-ez binary. Generated data stays under ignored `results/`.
+The dry run requires no executable or model connection. Each launch writes
+`results/<id>/report.json` and an offline `report.html`. Open the HTML directly or
+regenerate it with `./bench report path/to/report.json`. Keep `artifacts/` private.
 
 ## Documentation
 
@@ -104,7 +103,7 @@ exact git-ez binary. Generated data stays under ignored `results/`.
 - [Installation and model profiles](docs/installation.md)
 - [Corpus and covered conflict patterns](docs/corpus.md)
 - [Adding or changing a scenario](docs/scenarios.md)
-- [Comparisons and HTML reports](docs/comparisons.md)
+- [Reading reports side by side](docs/comparisons.md)
 - [Run records, outcomes and re-evaluation](docs/results.md)
 - [Architecture and isolation](docs/architecture.md)
 - [Contributing and infrastructure tests](CONTRIBUTING.md)

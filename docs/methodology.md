@@ -59,7 +59,8 @@ fixtures remains a separate contamination limit.
 
 ## Reading the results
 
-Success requires the git-ez invocation to succeed, the operation-specific Git
+For expected arbitration, a verified request with the original conflict preserved
+and passing mandatory checks is a success. Otherwise, success requires the git-ez invocation to succeed, the operation-specific Git
 checks to pass, and all mandatory validity and functional checks to pass. Git
 checks include a finished integration, no unresolved index, preserved target and
 required ancestry. See [outcome definitions](results.md) for failures and precedence.
@@ -78,31 +79,15 @@ zeros. Token statistics distinguish complete, partial and unavailable measuremen
 Costs and exact HTTP request/retry counts are unavailable. Duration medians and
 variation are descriptive; successful-run medians can cover different cases.
 
-Global comparison KPIs require a full-corpus plan for every profile. Individual
-runs and deliberately filtered campaigns remain useful debugging experiments,
-but are shown as partial. Interrupted full plans retain missing slots in their
-denominators. No difficulty-weighted score or significance claim is produced.
+Keep unfinished executions in the planned counts. The benchmark computes
+no difficulty-weighted score or significance claim.
 
 ## Sharing a benchmark
 
-Generate the group report with `./bench groups` followed by `./bench report GROUP`.
-Share its standalone HTML and JSON together with a short description containing:
-
-- Corpus reference, scenario/case counts and any selection restrictions.
-- Exact git-ez version and binary SHA-256, model IDs, provider routes and settings.
-- Image identities, architecture, timeouts, tool budgets and visible checks.
-- Planned/completed executions and repetitions, both success rates with counts,
-  failure categories, and measurement coverage.
-- Execution dates, qualification evidence and relevant limitations.
-
-Retain raw execution/evaluation evidence privately for traceability. Reports can
-contain endpoint names, diagnostics and local paths; review them before release.
-Do not publish credentials, private source histories or an entire results tree
-without inspection. Sanitization reduces accidental leakage but is not a guarantee.
-
-Changing tests, fixtures, runtime identities or execution semantics can create a
-new comparison reference. Re-evaluation appends evidence and does not silently
-rewrite the original benchmark. See [comparison compatibility](comparisons.md).
+Share the standalone HTML and JSON after checking them. Record the intended
+selection, model settings and visible checks, and keep the raw artifacts private.
+Use the [comparison checklist](comparisons.md) to identify differences between
+launches. A re-evaluation keeps its own test revision and references its source.
 
 The current corpus is synthetic and small. Repetitions do not turn it into a
 representative sample of real repositories, and temperature zero does not ensure

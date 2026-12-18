@@ -50,18 +50,12 @@ BENCH_DOCKER_TESTS=1 .venv/bin/python -m unittest discover -s tests -v
 ```
 
 This performs one merge of `003-concurrent-features`, whose hidden checks verify
-both sorting and filtering behavior. After execution, use the printed campaign ID
-and its `campaign.json` run link:
+both sorting and filtering behavior. Use the printed launch ID to read its report and inspect the first case privately.
 
 ```sh
-./bench report CAMPAIGN_ID --group-by model
-./bench report CAMPAIGN_ID --json
+./bench report RUN_ID
 ./bench report RUN_ID --json
-# Read the public imported summary and coverage in report JSON.
-# Inspect detailed evidence privately, using EXECUTION_ID from resolution.audit:
-cat results/RUN_ID/journals/ez/audits/EXECUTION_ID/report.json
-git -c core.fsmonitor=false -c core.hooksPath=/dev/null \
-  -C results/RUN_ID/repository status
+cat results/RUN_ID/artifacts/case-00001/resolution.json
 ./bench evaluate RUN_ID
 ```
 
@@ -92,7 +86,7 @@ maintainer authorization for remote charges, invoke:
 
 ```sh
 ./bench run --campaign campaigns/example.yaml --profile remote-model-a
-./bench compare LOCAL_CAMPAIGN_ID REMOTE_CAMPAIGN_ID
+./bench report REMOTE_RUN_ID
 ```
 
 One profile per side yields unambiguous repetition matching. Increase equal

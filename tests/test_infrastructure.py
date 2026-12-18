@@ -18,7 +18,7 @@ from benchmark.workspace import delete_workspace, manual, prepare, state
 from benchmark.campaign import expand
 from benchmark.evaluation import classify, parse_checks
 from benchmark.execution import Docker, binary_metadata
-from benchmark.reporting import aggregate, compatibility
+from benchmark.report import load_report
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -247,21 +247,6 @@ class InfrastructureTests(unittest.TestCase):
         self.assertIn('--read-only', command)
         self.assertEqual(command[command.index('--network') + 1], 'none')
 
-    def test_comparison_compatibility(self):
-        a = {'initial': {'head': 'abc'}, 'scenario_fingerprint': 's', 'evaluation_fingerprint': 'e', 'profile': {'settings': {'seed': 1}}}
-        b = copy.deepcopy(a)
-        self.assertEqual(compatibility(a, b), [])
-        b['evaluation_fingerprint'] = 'changed'
-        b['profile']['settings']['seed'] = 2
-        self.assertEqual(set(compatibility(a, b)), {'evaluation_fingerprint'})
-
-    def test_report_denominators_include_missing(self):
-        records = [{'status': 'SUCCESS'}, {'status': 'PROVIDER_ERROR'}, {'status': 'TIMEOUT'}]
-        result = aggregate(records, 5)
-        self.assertEqual(result['end_to_end_success']['denominator'], 5)
-        self.assertEqual(result['missing'], 2)
-        self.assertEqual(result['functional_success_among_evaluable']['denominator'], 0)
-
     def test_native_multiple_rebase_stops(self):
         from benchmark.qualification import integrate
         directory, data = scenario(ROOT, '006')
@@ -373,17 +358,16 @@ assert not any(p.name == 'reference.sh' for p in Path('/repository').rglob('*'))
             catalog.symlink_to(ROOT / 'scenarios', target_is_directory=True)
         definition = {'scenarios': {'ids': [sid]}, 'operations': [op], 'execution': kwargs}
         output = execute(self.root, expand(self.root, definition, self.profile))
-        return output / read(output / 'campaign.json')['runs'][0]['path']
+        return output / 'artifacts/case-00001'
 
     def test_full_resolution_reevaluation_and_sanitization(self):
         from benchmark.reevaluation import reevaluate
-        from benchmark.reporting import report
         self.profile['credential_env'] = 'BENCH_TEST_TOKEN'
         with patch.dict(os.environ, {'BENCH_TEST_TOKEN': 'synthetic-secret-not-a-real-token'}):
             output = self.run_scenario()
         metadata = read(output / 'metadata.json')
         jsonschema.validate(metadata, read(ROOT / 'schemas/result.schema.json'))
-        result = report(self.root, output)
+        result = load_report(output.parents[1] / 'report.json')
         self.assertEqual(result['summary']['outcomes']['SUCCESS'], 1, result)
         original = fingerprint(output / 'repository')
         source = output.parents[1]
@@ -398,11 +382,10 @@ assert not any(p.name == 'reference.sh' for p in Path('/repository').rglob('*'))
         self.assertTrue((output / 'journals/ez/audits/fixture/trace.log').exists())
 
     def test_clean_control_and_rebase(self):
-        from benchmark.reporting import report
         for sid, op in [('001', 'merge'), *[('002', 'rebase')] * 5]:
             output = self.run_scenario(sid, op)
-            self.assertEqual(report(self.root, output)['summary']['outcomes']['SUCCESS'], 1,
-                             json.dumps(report(self.root, output)) + ((output / 'error.json').read_text() if (output / 'error.json').exists() else ''))
+            self.assertEqual(load_report(output.parents[1] / 'report.json')['summary']['outcomes']['SUCCESS'], 1,
+                             json.dumps(load_report(output.parents[1] / 'report.json')) + ((output / 'error.json').read_text() if (output / 'error.json').exists() else ''))
 
     def test_failed_resolution_preserved_and_evaluated(self):
         self.executable.write_text('#!/bin/sh\nif [ "$1" = --version ]; then echo fixture; exit 0; fi\ngit "$1" "$2"\n')
@@ -420,9 +403,8 @@ assert not any(p.name == 'reference.sh' for p in Path('/repository').rglob('*'))
         containers = process(['docker', 'ps', '--filter', 'name=ez-bench-', '--format', '{{.Names}}'])
         self.assertEqual(containers['stdout'].strip(), '')
 
-    def test_campaign_execution_reporting_and_comparison(self):
+    def test_campaign_execution_reporting_and_repetitions(self):
         from benchmark.campaign import execute
-        from benchmark.reporting import compare, report
         # Only the discovery engine sees this trusted source link; Docker never mounts it.
         (self.root / 'scenarios').symlink_to(ROOT / 'scenarios', target_is_directory=True)
         definition = {'schema_version': 2, 'name': 'fixture-campaign',
@@ -430,21 +412,12 @@ assert not any(p.name == 'reference.sh' for p in Path('/repository').rglob('*'))
                       'repetitions': 2}
         plan = expand(self.root, definition, self.profile)
         first = execute(self.root, plan)
-        self.assertFalse(read(first / 'campaign.json')['comparative'])
-        document = report(self.root, first, 'model')
+        document = load_report(first / 'report.json')
         self.assertEqual(document['summary']['planned'], 2)
-        self.assertEqual(document['summary']['outcomes']['SUCCESS'], 2)
-        second = execute(self.root, plan)
-        comparison = compare(self.root, first, second)
-        self.assertTrue(comparison['compatible'], comparison)
-        # Mark a campaign slot missing and ensure it remains in the denominator.
-        original = read(second / 'campaign.json')
-        original['runs'].pop()
-        dump(second / 'campaign.json', original)
-        incomplete = report(self.root, second, 'difficulty')
-        self.assertEqual(incomplete['summary']['missing'], 1)
-        self.assertEqual(incomplete['summary']['end_to_end_success']['denominator'], 2)
-        self.assertFalse(compare(self.root, first, second)['compatible'])
+        self.assertEqual(document['summary']['success'], 2)
+        self.assertEqual([r['repetition'] for r in document['cases']], [1, 2])
+        for row in document['cases']:
+            self.assertTrue((first / 'artifacts' / row['id'] / 'repository/.git').is_dir())
 
     def test_secret_in_git_object_withholds_repository(self):
         self.profile['credential_env'] = 'BENCH_TEST_TOKEN'
@@ -465,12 +438,11 @@ rm leaked.txt
                 self.assertNotIn(b'synthetic-object-secret', path.read_bytes())
 
     def test_audit_collection_failure_does_not_change_success(self):
-        from benchmark.reporting import report
         with patch('benchmark.audit.collect', side_effect=OSError('untrusted error text')):
             output = self.run_scenario('001')
-        result = report(self.root, output)
+        result = load_report(output.parents[1] / 'report.json')
         self.assertEqual(result['summary']['outcomes']['SUCCESS'], 1, result)
-        self.assertEqual(result['run']['resolution']['audit']['state'], 'collection_error')
+        self.assertEqual(result['cases'][0]['audit'], 'collection_error')
         self.assertTrue((output / 'repository/.git').is_dir())
         self.assertNotIn('untrusted error text', json.dumps(result))
 

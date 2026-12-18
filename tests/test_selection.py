@@ -90,7 +90,7 @@ class LaunchTests(unittest.TestCase):
 
     def test_bad_last_reference_prevents_all_resolution(self):
         from benchmark.campaign import execute, expand
-        plan = expand(ROOT, {'operations': ['merge']}, {'name': 'fixture'}, filters={'ids': ['018', '019']})
+        plan = expand(ROOT, {'operations': ['merge']}, {'name': 'fixture', 'provider': 'openai', 'model': 'mock'}, filters={'ids': ['018', '019']})
         image = {'id': 'fixture', 'architecture': 'arm64', 'os': 'linux'}
         version = {'exit_code': 0, 'timeout': False, 'stdout': 'git version fixture'}
         with patch('benchmark.execution.Docker.inspect', return_value=image), \
@@ -98,5 +98,7 @@ class LaunchTests(unittest.TestCase):
              patch('benchmark.workspace.prepare', side_effect=[(None, None, {}), ValueError('bad ref')]), \
              patch('benchmark.workspace.delete_workspace'), patch('benchmark.campaign.run') as resolve:
             with self.assertRaisesRegex(ValueError, 'bad ref'):
-                execute(ROOT, plan)
+                import tempfile
+                with tempfile.TemporaryDirectory() as tmp:
+                    execute(Path(tmp), plan)
             resolve.assert_not_called()

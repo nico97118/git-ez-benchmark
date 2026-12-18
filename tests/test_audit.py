@@ -9,7 +9,6 @@ from unittest.mock import patch
 from benchmark import audit, metrics
 from benchmark.common import dump, git, read
 from benchmark.evaluation import classify
-from benchmark.reporting import aggregate, compatibility, run_record
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -286,15 +285,6 @@ class MetricTests(unittest.TestCase):
         evaluation['checks'][1]['status'] = 'FAIL'
         self.assertEqual(classify(result, evaluation), 'FUNCTIONAL_FAILURE')
 
-    def test_aggregate_reports_the_observed_contract(self):
-        old = {'status': 'SUCCESS', 'resolution': resolution()}
-        previous = {'outer_schema_version': 1, 'summary_schema_version': 1}
-        old['resolution']['audit'].update(outer_schema_version=1, provenance=previous)
-        current = {'status': 'SUCCESS', 'resolution': resolution()}
-        self.assertEqual(metrics.aggregate([old], 1)['contract'], previous)
-        self.assertEqual(metrics.aggregate([current], 1)['contract'], audit.PROVENANCE)
-        self.assertIsNone(metrics.aggregate([current, old], 2)['contract'])
-
     def test_failure_categories_and_external_precedence(self):
         for category, expected in [('provider', 'PROVIDER_ERROR'), ('git', 'RESOLUTION_FAILED'), ('resolution', 'RESOLUTION_FAILED'),
                                    ('validation', 'RESOLUTION_FAILED'), ('configuration', 'INFRASTRUCTURE_ERROR'),
@@ -321,62 +311,9 @@ class MetricTests(unittest.TestCase):
                    {'status': 'PROVIDER_ERROR', 'resolution': resolution(example('partial-usage'), code=1)},
                    {'status': 'RESOLUTION_FAILED', 'resolution': resolution()},
                    {'status': 'SUCCESS', 'resolution': {'exit_code': 0, 'duration': 1}}]
-        a = aggregate(records, 5)['observability']
-        m = a['metrics']['input_tokens']
-        self.assertEqual(m['coverage'], {'complete': 2, 'partial': 1, 'unavailable': 2, 'not_applicable': 0})
-        self.assertEqual(m['complete']['statistics']['n'], 2)
-        self.assertEqual(m['failed_complete']['statistics']['n'], 1)
-        self.assertEqual(m['partial_subtotals']['statistics']['n'], 1)
-        self.assertEqual(a['metrics']['reasoning_tokens']['coverage']['complete'], 0)
-        self.assertEqual(a['states']['valid'], 3)
-        self.assertEqual(a['states']['missing'], 2)
-        self.assertEqual(aggregate(records, 5)['end_to_end_success']['denominator'], 5)
-
-    def test_report_pairing_retains_missing_repetitions_and_coverage(self):
-        from benchmark.reporting import compare
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory).resolve()
-            for side in ['left', 'right']:
-                matrix = [{'scenario': 'scenario', 'operation': 'merge', 'profile': side, 'repetition': i} for i in [1, 2]]
-                entries = []
-                for index in [0, 1]:
-                    if side == 'right' and index == 0:
-                        continue
-                    runid = side + str(index)
-                    summary = example('partial-usage') if side == 'right' else example()
-                    summary['model']['configured_model'] = side
-                    metadata = {'id': runid, 'scenario': {'id': 'scenario', 'difficulty': 1}, 'operation': {'id': 'merge', 'type': 'merge'},
-                                'profile': {'name': side, 'model': side}, 'executable': {}, 'status': 'RESOLUTION_FAILED',
-                                'resolution': resolution(summary, code=0)}
-                    dump(root / 'results' / runid / 'metadata.json', metadata)
-                    entries.append({'matrix_index': index, 'id': runid})
-                dump(root / 'results' / side / 'campaign.json', {'matrix': matrix, 'runs': entries})
-            compared = compare(root, root / 'results/left', root / 'results/right')
-            pair = compared['matched_pairs'][0]
-            self.assertFalse(compared['compatible'])
-            self.assertTrue(pair['paired_observability']['coverage_differs'])
-            self.assertEqual(pair['paired_observability']['metrics']['llm.model_calls']['complete_pairs'], 1)
-            self.assertEqual(pair['paired_observability']['metrics']['input_tokens']['complete_pairs'], 0)
-            self.assertEqual(pair['right']['missing'], 1)
-            # A planned second profile remains ambiguous even when none of its
-            # runs completed; missingness must not select a model cohort.
-            campaign = read(root / 'results/left/campaign.json')
-            campaign['matrix'].append({'scenario': 'scenario', 'operation': 'merge', 'profile': 'not-executed', 'repetition': 1})
-            dump(root / 'results/left/campaign.json', campaign)
-            ambiguous = compare(root, root / 'results/left', root / 'results/right')['matched_pairs'][0]['paired_observability']
-            self.assertTrue(ambiguous['diagnostics'])
-            self.assertEqual(ambiguous['metrics']['llm.model_calls']['complete_pairs'], 0)
-
-    def test_paired_comparison_requires_complete_compatible_semantics(self):
-        left = [{'status': 'SUCCESS', 'resolution': resolution()}]
-        right = [{'status': 'SUCCESS', 'resolution': resolution(example('partial-usage'))}]
-        pair = metrics.paired(left, right, 2)
-        self.assertEqual(pair['metrics']['input_tokens']['complete_pairs'], 0)
-        self.assertEqual(pair['metrics']['llm.model_calls']['complete_pairs'], 1)
-        right[0]['resolution']['audit']['provenance'] = {'summary_schema_version': 2}
-        self.assertEqual(metrics.paired(left, right, 2)['semantic_compatible_pairs'], 0)
-        self.assertEqual(metrics.paired(left, right, 2)['metrics']['input_tokens']['complete_pairs'], 0)
-
-
-if __name__ == '__main__':
-    unittest.main()
+        rows = [{'metrics': metrics.values(r['resolution'])} for r in records] + [{}]
+        m = metrics.aggregate(rows)['input_tokens']
+        self.assertEqual(m['coverage'], {'complete': 2, 'partial': 1, 'unavailable': 2})
+        self.assertEqual(m['complete']['n'], 2)
+        self.assertEqual(m['partial_subtotal'], rows[1]['metrics']['input_tokens']['value'])
+        self.assertEqual(m['sum'], 2 * rows[0]['metrics']['input_tokens']['value'])
