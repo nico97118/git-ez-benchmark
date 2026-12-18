@@ -23,7 +23,7 @@ def new_report(name, plan):
         rows.append({**slot, 'id': f'case-{index:05}', 'state': 'pending',
                      'language': data['language'], 'tags': data.get('tags', []),
                      'expected': behavior(data)})
-    return {'schema_version': 1, 'id': name, 'created': now(), 'kind': 'run',
+    return {'schema_version': 2, 'id': name, 'created': now(), 'kind': 'run',
             'profile': {key: profile[key] for key in ('name', 'provider', 'model')},
             'profile_digest': digest({k: v for k, v in profile.items() if k != 'executable'}),
             'timeout_override': plan.definition.get('execution', {}).get('timeout'),
@@ -42,6 +42,7 @@ def pin(document, context):
         limits = case['limits'].copy()
         check = limits.pop('check')
         row.update({key: case[key] for key in ('scenario_fingerprint', 'evaluation_fingerprint',
+                                                'problem_digest', 'functional_digest',
                                                 'resolution_image', 'evaluation_image')})
         row.update(initial_digest=digest(case['initial']), limits=limits,
                    check_digest=digest(check) if check else None)
@@ -98,6 +99,8 @@ def save(directory, document):
 
 def load_report(path):
     document = read(path)
+    if isinstance(document, dict) and document.get('schema_version') != 2:
+        raise ValueError(f'{path}: expected report schema 2 with functional identity')
     VALIDATOR.validate(document)
     rows = document['cases']
     slots = {(r['scenario'], r['operation'], r['repetition']) for r in rows}

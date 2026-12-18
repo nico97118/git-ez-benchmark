@@ -3,7 +3,7 @@
   "type": "object",
   "properties": {
     "schema_version": {
-      "const": 1
+      "const": 2
     },
     "id": {
       "type": "string"
@@ -178,6 +178,8 @@
               "additionalProperties": false
             }
           },
+          "problem_digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "functional_digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
           "initial_digest": {
             "type": "string"
           },
@@ -283,6 +285,17 @@
       "type": "string"
     }
   },
+  "allOf": [
+    {
+      "if": {"required": ["binary"]},
+      "then": {"properties": {"cases": {"items": {"required": ["problem_digest", "functional_digest"]}}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "reevaluation"}}},
+      "then": {"required": ["source"]},
+      "else": {"not": {"required": ["source"]}}
+    }
+  ],
   "required": [
     "schema_version",
     "id",

@@ -1,6 +1,6 @@
 """Evaluate saved resolutions without contacting the resolver or editing the source."""
 from .common import now, read
-from .contracts import evaluation_revision
+from .contracts import evaluation_revision, functional_digest
 from .evaluation import evaluate
 from .report import finish, load_report, save
 from .scenarios import scenario
@@ -15,6 +15,7 @@ def reevaluate(root, source):
     output = allocate(root, 'evaluation')
     document.update(id=output.name, kind='reevaluation', source=source.name, created=now(),
                     evaluation_revision=evaluation_revision(root))
+    classifications = {}
     for row in document['cases']:
         if row['state'] != 'completed':
             continue
@@ -31,6 +32,8 @@ def reevaluate(root, source):
             row['reason'] = 'repository_unavailable'
             continue
         directory, data = scenario(root, row['scenario'])
+        classifications[row['scenario']] = dict(difficulty=data['difficulty'], language=data['language'],
+                                                tags=data.get('tags', []))
         metadata = read(safe_path(root, evidence / 'metadata.json'))
         if (metadata['id'] != row['id'] or metadata['scenario']['id'] != row['scenario'] or metadata['operation']['id'] != row['operation']
                 or metadata['campaign'] != source.name):
@@ -41,9 +44,15 @@ def reevaluate(root, source):
         row['evaluation_fingerprint'] = result['evaluation_fingerprint']
         row['evaluation_image'] = result['environment']
         row['limits']['evaluation_timeout'] = data.get('timeouts', {}).get('evaluation', 60)
+        row['functional_digest'] = functional_digest(
+            row['problem_digest'], data, result['evaluation_fingerprint'],
+            result['environment'], document['evaluation_revision'])
         finish(row, metadata | {'evaluation': result, 'status': result['status'],
                                 'semantic_outcome': result['semantic_outcome']})
         row['metrics'].update(usage)
+    # A missing repository may be the first repetition used to label an operation.
+    for row in document['cases']:
+        row.update(classifications.get(row['scenario'], {}))
     save(output, document)
     render(output / 'report.json')
     return output

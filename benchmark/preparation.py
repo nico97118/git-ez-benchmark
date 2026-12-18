@@ -26,6 +26,7 @@ def preflight(root, profile, selected, timeout=None):
     from .execution import Docker, DEFAULT_IMAGE, binary_metadata
     from .workspace import prepare, delete_workspace
     images, cases = {}, []
+    revision = evaluation_revision(root)
     def image(name, requirements):
         if name not in images:
             docker = Docker(name, requirements)
@@ -44,10 +45,13 @@ def preflight(root, profile, selected, timeout=None):
         evaluation_image = image(env.get('evaluation_image', env.get('image', DEFAULT_IMAGE)), env)
         workspace, _, initial = prepare(root, directory, data, op)
         delete_workspace(root, workspace)
+        problem = contracts.problem_digest(initial, op, data)
+        tests = fingerprint(Path(directory) / 'evaluation')
         cases.append({'scenario': data['id'], 'name': data['name'], 'difficulty': data['difficulty'],
                       'language': data['language'], 'conflict_expected': data['expectations']['conflict_expected'],
                       'operation': op, 'scenario_fingerprint': fingerprint(directory),
-                      'evaluation_fingerprint': fingerprint(Path(directory) / 'evaluation'),
+                      'evaluation_fingerprint': tests, 'problem_digest': problem,
+                      'functional_digest': contracts.functional_digest(problem, data, tests, evaluation_image, revision),
                       'initial': initial_identity(initial), 'limits': reference_limits,
                       'resolution_image': resolution_image, 'evaluation_image': evaluation_image})
     img = cases[0]['resolution_image']
@@ -61,6 +65,6 @@ def preflight(root, profile, selected, timeout=None):
     binary['version'] = (response['stdout'].strip() or response['stderr'].strip())
     return {'binary': {k: binary[k] for k in ('version', 'sha256')},
             'execution_contract': contracts.EXECUTION_VERSION,
-            'evaluation_revision': evaluation_revision(root),
+            'evaluation_revision': revision,
             'evaluation_contract': fingerprint(Path(root) / 'schemas/evaluation.schema.json'),
             'cases': cases}

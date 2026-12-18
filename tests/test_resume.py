@@ -32,7 +32,7 @@ class ResumeTests(unittest.TestCase):
         self.plan = expand(self.root, {'execution': {'timeout': 17}}, self.profile)
         self.context = {'binary': {'sha256': 'original'}, 'execution_contract': 4,
                         'evaluation_revision': 'rev', 'evaluation_contract': 'contract',
-                        'cases': [{'scenario': data['id'], 'operation': op, 'initial': {},
+                        'cases': [{'scenario': data['id'], 'operation': op, 'initial': {}, 'problem_digest': 'a'*64, 'functional_digest': 'b'*64,
                                    'limits': {'check': [], 'resolution_timeout': 17},
                                    'resolution_image': {}, 'evaluation_image': {},
                                    'scenario_fingerprint': fingerprint(directory), 'evaluation_fingerprint': 'tests'}
