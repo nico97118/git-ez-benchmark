@@ -70,3 +70,58 @@ class ComparisonTests(unittest.TestCase):
         self.docs[0].pop('binary')
         with self.assertRaisesRegex(ValueError, 'preparation'):
             scope(self.write())
+
+    def test_equal_weights_and_missing_usage(self):
+        from benchmark.comparison import compare
+        from benchmark.metrics import metric
+        rows = self.docs[0]['cases']
+        for n in range(2, 6):
+            row = dict(rows[1], repetition=n, id=f'case-{n+1}')
+            finish(row, {'status': 'SUCCESS' if n == 2 else 'TIMEOUT', 'resolution': {'duration': 10}})
+            rows.append(row)
+        rows[0]['metrics']['input_tokens'] = metric('partial', 9)
+        result = compare(self.write())
+        first = result['summary'][0]
+        self.assertAlmostEqual(first['rate'], .7)
+        self.assertEqual((first['completed'], first['success']), (6, 3))
+        seconds = first['usage']['wall_seconds']
+        self.assertEqual(seconds['total'], 44)
+        self.assertEqual(seconds['efficiency']['mean'], 4)
+        self.assertIsNone(first['usage']['input_tokens']['efficiency'])
+        self.assertEqual(first['usage']['input_tokens']['partial'], 9)
+        self.assertEqual(result['divergent'], 1)
+        self.assertEqual(result['common_success'], 2)
+
+    def test_skipped_and_errored_checks_remain_distinct(self):
+        from benchmark.comparison import divergences, observations
+
+        def sample(key, status):
+            row = self.docs[0]['cases'][0].copy()
+            checks = [dict(id=key, category='functional', status=status),
+                      dict(id='optional', category='functional', status='FAIL', mandatory=False)]
+            finish(row, dict(status='EVALUATION_ERROR', evaluation=dict(checks=checks)))
+            return observations([row])
+
+        skipped = sample('stubs', 'SKIPPED')
+        self.assertEqual(skipped['diagnostics']['EVALUATION_ERROR'], {'functional / stubs / SKIPPED': 1})
+        for other in (sample('exports', 'SKIPPED'), sample('stubs', 'ERROR')):
+            self.assertEqual(list(divergences([skipped, other])), ['diagnostic'])
+
+    def test_diagnostics_conditioned_on_failure_kind(self):
+        from benchmark.comparison import divergences, observations
+        row = self.docs[0]['cases'][0]
+
+        def failure(key):
+            check = {'category': 'functional', 'status': 'FAIL', 'id': key}
+            result = row.copy()
+            finish(result, {'status': 'FUNCTIONAL_FAILURE', 'evaluation': {'checks': [check, check]}})
+            return result
+
+        a, b = failure('alpha'), failure('beta')
+        left = observations([a, a])
+        self.assertEqual(left['diagnostics']['FUNCTIONAL_FAILURE']['functional / alpha / FAIL'], 2)
+        self.assertEqual(list(divergences([left, observations([a]*6)])), [])
+        self.assertEqual(list(divergences([left, observations([a, b])])), ['diagnostic'])
+        self.assertEqual(list(divergences([left, observations([row])])), ['result', 'behavior'])
+        self.assertEqual(list(divergences([left, observations([row, b])])),
+                         ['result', 'behavior', 'diagnostic'])
