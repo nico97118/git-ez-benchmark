@@ -106,7 +106,7 @@ can incur charges for cases that never started.
 - [Installation and model profiles](docs/installation.md)
 - [Corpus and covered conflict patterns](docs/corpus.md)
 - [Adding or changing a scenario](docs/scenarios.md)
-- [Reading reports side by side](docs/comparisons.md)
+- [Comparing experiments](docs/comparisons.md)
 - [Run records, outcomes and re-evaluation](docs/results.md)
 - [Architecture and isolation](docs/architecture.md)
 - [Contributing and infrastructure tests](CONTRIBUTING.md)
@@ -142,30 +142,9 @@ usage metrics.
 
 ## Compare experiments
 
-Use at least two independent launches. Mix local IDs and portable report paths.
-
 ```sh
-./bench compare run-A ../another/report.json --json > comparison.json
+./bench compare RUN_A RUN_B
 ```
 
-Comparison reads schema 2 reports without Docker, the catalog or retained
-repositories. Keep older exports for individual inspection. A reevaluation
-represents its original launch, so choose just one of them per comparison.
-Changing the model, binary or resolution settings is allowed. Inspect the
-differences before attributing an effect to any single change.
-
-Comparison JSON v1 lists experiments in input order. The same positions index
-summary entries, operation samples and exclusion reasons. Operations must have
-matching Git inputs, expectations and evaluation conditions, with at least one
-completed repetition everywhere. Missing operations, unknown images, changed
-identities and unfinished operations are explained separately. Empty overlap
-is an error. Reclassification uses the newest report (then report ID).
-
-Success is the mean of per-operation success rates. Technical failures count
-as completed, interruptions affect coverage only. Divergences compare observed
-proportions without significance claims. Diagnostic counts use failures of the
-same kind as denominator. Usage totals include failures and separate partial
-values. Efficiency averages successful observations within each operation,
-then weights operations equally, using shared measured successes per metric.
-P95 uses nearest rank. Reevaluations reuse original resolution usage and
-measure evaluation time anew.
+Open `comparison.html` in the current directory. See the [comparison guide](docs/comparisons.md)
+for eligibility rules, investigation filters and JSON export.

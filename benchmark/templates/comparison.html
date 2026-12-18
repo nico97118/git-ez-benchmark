@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Experiment comparison · git-ez</title>
+<style>REPORT_STYLE</style>
+<header><strong>GIT-EZ / BENCHMARK</strong><h1>Experiment comparison</h1>
+<p id="overview"></p></header>
+<details><summary>Experiments and configuration differences</summary><div id="configs"></div></details>
+<details><summary>Excluded operations</summary><div id="excluded"></div></details>
+<h2>Scope</h2>
+<div class="controls" id="scope"><button id="reset">Reset all</button></div>
+<p id="count"></p>
+<h2>Results</h2>
+<p>Success gives each operation equal weight. Coverage counts completed repetitions, including technical failures.</p>
+<div id="results"></div>
+<details><summary>Consumption and efficiency</summary>
+<p>Totals include failures. Partial measurements are separate. Efficiency uses successful repetitions on shared operations with complete measurements for each metric. Median and P95 describe operation means.</p>
+<div id="usage"></div></details>
+<h2>Investigate operations</h2>
+<p>Select an operation name to inspect its repetitions. These filters only affect the matrix. Differences describe observed proportions. A single repetition cannot establish stability.</p>
+<div id="investigate" class="controls"></div>
+<p id="matches"></p><div id="matrix"></div>
+<noscript>Enable JavaScript to explore this offline report.</noscript>
+<script type="application/json" id="data">REPORT_DATA</script>
+<script>REPORT_SCRIPT</script>
+</html>

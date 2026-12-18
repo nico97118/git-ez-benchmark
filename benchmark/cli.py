@@ -59,6 +59,8 @@ def parser():
     import_audit.add_argument('case', help='Case ID in this launch')
     compare = commands.add_parser('compare', help='Compare two or more independent launches')
     compare.add_argument('reports', nargs='+', metavar='RUN_OR_PATH')
+    compare.add_argument('--output', type=Path, help='HTML destination (default: ./comparison.html)')
+    compare.add_argument('--force', action='store_true', help='Replace an existing HTML destination')
     compare.add_argument('--json', action='store_true', help='Write only comparison JSON to stdout')
     report = commands.add_parser('report')
     report.add_argument('result')
@@ -160,9 +162,18 @@ def main(argv=None):
             print(json.dumps(reimport(evidence), indent=2))
         elif args.command == 'compare':
             from .comparison import compare, terminal
+            if args.json and (args.output or args.force):
+                raise ValueError('--output and --force apply only to HTML')
             paths = [report_path(root, name) for name in args.reports]
             result = compare(paths)
-            print(json.dumps(result, indent=2, allow_nan=False) if args.json else terminal(result))
+            if args.json:
+                print(json.dumps(result, indent=2, allow_nan=False))
+            else:
+                from .comparison_view import render
+                output = args.output or Path('comparison.html')
+                render(result, paths, output, args.force)
+                print(terminal(result))
+                print(output.absolute())
         elif args.command == 'report':
             from .report import load_report
             from .views import render, terminal
