@@ -102,23 +102,18 @@ def evaluate_copy(root, repo, directory, data, op, initial, reference=None):
     return result
 
 
-def evaluate(root, output, directory, data, *, reference=None):
+def evaluate(root, output, directory, data, *, reference=None, destination=None):
     """Append a current evaluation; only the initial runner supplies a pinned reference."""
     output = Path(output)
     metadata = read(output / 'metadata.json')
-    evaluations = output / 'evaluations'
-    evaluations.mkdir(exist_ok=True)
-    record = evaluations / identifier('evaluation')
-    record.mkdir()
+    record = destination or (output / 'evaluations' / identifier('evaluation'))
+    record.mkdir(parents=True)
     # symlinks=True: never follow model-created links while copying on the host.
     with tempfile.TemporaryDirectory(prefix='ez-evaluation-') as temporary:
         repo = Path(temporary) / 'repository'
         shutil.copytree(output / 'repository', repo, symlinks=True)
         result = evaluate_copy(root, repo, directory, data, metadata['operation'], metadata['initial'], reference)
     resolution = read(output / 'resolution.json') if (output / 'resolution.json').exists() else {'exit_code': 125}
-    if (output / 'latest-audit.json').exists():
-        pointer = read(output / 'latest-audit.json')
-        resolution['audit'] = read(output / 'audit-imports' / pointer['id'] / 'audit.json')
     from .audit import consistency
     from .metrics import integration_complete
     result['audit_consistency_diagnostics'] = consistency(resolution.get('audit'), resolution, result.get('git_state'), metadata['operation'],
@@ -132,6 +127,4 @@ def evaluate(root, output, directory, data, *, reference=None):
     result['scenario_fingerprint'] = fingerprint(directory)
     result['original_scenario_fingerprint'] = metadata['scenario_fingerprint']
     dump(record / 'evaluation.json', redact(result))
-    # The latest pointer is separate; historical records and resolution metadata stay immutable.
-    dump(output / 'latest-evaluation.json', {'id': record.name, 'status': result['status']})
     return result

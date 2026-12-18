@@ -376,7 +376,7 @@ assert not any(p.name == 'reference.sh' for p in Path('/repository').rglob('*'))
         return output / read(output / 'campaign.json')['runs'][0]['path']
 
     def test_full_resolution_reevaluation_and_sanitization(self):
-        from benchmark.evaluation import evaluate
+        from benchmark.reevaluation import reevaluate
         from benchmark.reporting import report
         self.profile['credential_env'] = 'BENCH_TEST_TOKEN'
         with patch.dict(os.environ, {'BENCH_TEST_TOKEN': 'synthetic-secret-not-a-real-token'}):
@@ -386,10 +386,11 @@ assert not any(p.name == 'reference.sh' for p in Path('/repository').rglob('*'))
         result = report(self.root, output)
         self.assertEqual(result['summary']['outcomes']['SUCCESS'], 1, result)
         original = fingerprint(output / 'repository')
-        directory, data = scenario(ROOT, '002')
-        evaluation = evaluate(self.root, output, directory, data)
-        self.assertEqual(evaluation['status'], 'SUCCESS', evaluation)
-        self.assertEqual(len(list((output / 'evaluations').iterdir())), 2)
+        source = output.parents[1]
+        before = fingerprint(source)
+        derived = reevaluate(self.root, source)
+        self.assertEqual(read(derived / 'report.json')['cases'][0]['status'], 'SUCCESS')
+        self.assertEqual(fingerprint(source), before)
         self.assertEqual(original, fingerprint(output / 'repository'))
         for path in output.rglob('*'):
             if path.is_file():
@@ -408,14 +409,14 @@ assert not any(p.name == 'reference.sh' for p in Path('/repository').rglob('*'))
         for op in ['merge', 'rebase']:
             output = self.run_scenario(op=op)
             self.assertTrue((output / 'repository/.git').exists())
-            latest = read(output / 'latest-evaluation.json')
+            latest = read(output / 'metadata.json')
             self.assertEqual(latest['status'], 'RESOLUTION_FAILED', read(output / 'metadata.json'))
 
     def test_real_docker_timeout_removed(self):
         self.executable.write_text('#!/bin/sh\nif [ "$1" = --version ]; then echo fixture; exit 0; fi\nsleep 60\n')
         output = self.run_scenario(timeout=1)
         self.assertTrue(read(output / 'resolution.json')['timeout'])
-        self.assertEqual(read(output / 'latest-evaluation.json')['status'], 'TIMEOUT')
+        self.assertEqual(read(output / 'metadata.json')['status'], 'TIMEOUT')
         containers = process(['docker', 'ps', '--filter', 'name=ez-bench-', '--format', '{{.Names}}'])
         self.assertEqual(containers['stdout'].strip(), '')
 
