@@ -96,6 +96,8 @@ The example campaign plans **70 executions per profile** (35 cases × 2 repetiti
 The dry run requires no executable or model connection. Each launch writes
 `results/<id>/report.json` and an offline `report.html`. Open the HTML directly or
 regenerate it with `./bench report path/to/report.json`. Keep `artifacts/` private.
+After an interruption, inspect the report first. [`./bench resume RUN_ID`](docs/results.md#resume-an-interrupted-launch)
+can incur charges for cases that never started.
 
 ## Documentation
 

@@ -419,6 +419,22 @@ assert not any(p.name == 'reference.sh' for p in Path('/repository').rglob('*'))
         for row in document['cases']:
             self.assertTrue((first / 'artifacts' / row['id'] / 'repository/.git').is_dir())
 
+    def test_resume_rechecks_real_preparation_and_runs_only_second_repetition(self):
+        from benchmark.campaign import execute, resume
+        from benchmark.common import dump
+        (self.root / 'scenarios').symlink_to(ROOT / 'scenarios')
+        dump(self.root / 'profiles.local.yaml', {'profiles': [self.profile]})
+        plan = expand(self.root, {'repetitions': 2, 'operations': ['merge']}, self.profile,
+                      filters={'ids': ['001']})
+        with patch('benchmark.campaign.run', side_effect=KeyboardInterrupt) as start:
+            with self.assertRaises(KeyboardInterrupt):
+                execute(self.root, plan)
+        output = resume(self.root, start.call_args.kwargs['campaign'])
+        rows = load_report(output / 'report.json')['cases']
+        self.assertEqual(rows[0]['state'], 'interrupted')
+        self.assertEqual(rows[1]['status'], 'SUCCESS')
+        self.assertEqual([p.name for p in (output / 'artifacts').iterdir()], ['case-00002'])
+
     def test_secret_in_git_object_withholds_repository(self):
         self.profile['credential_env'] = 'BENCH_TEST_TOKEN'
         self.executable.write_text('''#!/bin/sh

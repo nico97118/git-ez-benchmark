@@ -1,4 +1,7 @@
 """Reserve independent launch directories and guard local evidence paths."""
+from contextlib import contextmanager
+import fcntl
+import os
 from pathlib import Path
 from .common import identifier, inside
 
@@ -40,3 +43,17 @@ def locate(root, name):
     if not safe_path(root, output / 'report.json').is_file():
         raise ValueError('No report for ' + name)
     return output
+
+
+@contextmanager
+def exclusive(output):
+    # The directory survives every atomic replacement of report.json.
+    fd = os.open(output, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError(f'Launch already active: {output.name}') from error
+        yield
+    finally:
+        os.close(fd)

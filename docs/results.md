@@ -64,6 +64,26 @@ verdict, Git integration state, mandatory check failures and available metrics.
 The execution-specific directory retains private inputs, raw diagnostics and the
 repository when available. A withheld or missing repository cannot be evaluated.
 
+## Resume an interrupted launch
+
+Inspect `./bench report RUN_ID`, then use `./bench resume RUN_ID` to continue
+in the same directory. Supply `--profiles PATH` if you used a custom profile
+file. The original profile name, operation order, repetitions and campaign
+timeout come from the report. Changes to filters and new scenarios have no
+effect. Resume checks the profile, executable identity, images, Git inputs,
+scenarios, tests, limits and contracts before starting any pending case.
+Restore changed inputs or start a separate launch. A failed or incomplete
+preflight has no pinned inputs and requires a new launch.
+
+Only pending cases can incur new charges. A case marked running after a crash
+becomes interrupted, even if no result was saved. Completed failures and
+interrupted cases are never replayed. With 58 successes, 5 failures and 1
+interruption out of 100, resume starts 36 cases. If they all succeed, the
+report shows 94 successes and 99 completions out of 100. The exit code stays
+1 because the launch was incomplete or unsuccessful. Ctrl-C returns 130.
+A concurrent writer for the same launch is refused. Other launches can run
+independently. Re-evaluations cannot be resumed.
+
 ## Understanding the verdict
 
 For a conflict requiring human input, success requires a verified arbitration

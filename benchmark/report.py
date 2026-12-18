@@ -25,6 +25,9 @@ def new_report(name, plan):
                      'expected': behavior(data)})
     return {'schema_version': 1, 'id': name, 'created': now(), 'kind': 'run',
             'profile': {key: profile[key] for key in ('name', 'provider', 'model')},
+            'profile_digest': digest({k: v for k, v in profile.items() if k != 'executable'}),
+            'timeout_override': plan.definition.get('execution', {}).get('timeout'),
+            'selection_digest': digest(plan.matrix),
             'settings_digest': digest(profile.get('settings', {})),
             'endpoint_digest': digest(profile.get('endpoint')), 'audit_contract': PROVENANCE['sha256'],
             'network': profile.get('network', 'bridge'), 'cases': rows}
