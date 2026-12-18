@@ -12,3 +12,6 @@ dependencies = ["PyYAML==6.0.3", "jsonschema==4.26.0"]
 
 [tool.setuptools]
 packages = ["benchmark"]
+
+[tool.setuptools.package-data]
+benchmark = ["templates/*.html", "templates/*.css", "templates/*.js"]

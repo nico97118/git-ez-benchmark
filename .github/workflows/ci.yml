@@ -20,6 +20,8 @@ jobs:
           python-version: '3.11'
       - run: scripts/bootstrap.sh
       - run: .venv/bin/python -m unittest discover -s tests -v
+        env:
+          BENCH_CHROME: google-chrome
       - run: ./bench list
       - run: ./bench run --campaign campaigns/example.yaml --profile local-qwen --profiles profiles.example.yaml --dry-run
 

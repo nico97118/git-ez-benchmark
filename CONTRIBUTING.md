@@ -13,6 +13,12 @@ scripts/bootstrap.sh
 ./bench run --campaign campaigns/example.yaml --profile local-qwen --profiles profiles.example.yaml --dry-run
 ```
 
+Set `BENCH_CHROME` to a Chrome or Chromium executable to run the offline
+comparison test. CI enables it with `google-chrome`. A temporary browser
+profile loads the generated HTML and checks the displayed results against
+Python before and after filtering, including reset and empty selections.
+No browser driver or JavaScript package installation is required.
+
 The default suite uses no real model, credentials or Docker daemon. Docker and
 actual-binary cases are explicitly skipped unless enabled. To check container
 isolation and qualify the complete corpus:

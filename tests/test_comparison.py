@@ -144,3 +144,36 @@ class ComparisonTests(unittest.TestCase):
         self.assertNotIn('private note', output.getvalue())
         self.assertEqual(len(json.loads(output.getvalue())['operations']), 2)
         self.assertFalse(list(self.root.rglob('*.html')))
+
+    def test_offline_file_from_another_directory_and_safe_replacement(self):
+        import json
+        import subprocess
+        paths = self.write()
+        original = paths[0].read_bytes()
+        alias = self.root / 'alias'
+        alias.hardlink_to(paths[0])
+
+        def invoke(*args, expected=0):
+            command = [ROOT / 'bench', 'compare', *(p.relative_to(self.root) for p in paths), *args]
+            result = subprocess.run(command, cwd=self.root, text=True, capture_output=True)
+            self.assertEqual(result.returncode, expected, result.stderr)
+            return result.stdout
+
+        invoke()
+        page = self.root / 'comparison.html'
+        html = page.read_text()
+        self.assertNotIn('<script>bad()', html)
+        self.assertNotIn('private note', html)
+        payload = html.split('id="data">', 1)[1].split('</script>', 1)[0]
+        self.assertEqual(json.loads(payload), json.loads(invoke('--json')))
+        page.write_text('keep')
+        invoke(expected=2)
+        invoke('--output', alias, '--force', expected=2)
+        invoke('--output', paths[0], '--force', expected=2)
+        self.assertEqual(paths[0].read_bytes(), original)
+        self.assertEqual(page.read_text(), 'keep')
+        invoke('--force')
+        self.assertEqual(page.read_text(), html)
+        dump(paths[0], {'schema_version': 1})
+        invoke('--force', expected=2)
+        self.assertEqual(page.read_text(), html)

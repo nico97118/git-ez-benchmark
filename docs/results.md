@@ -45,6 +45,10 @@ results/run-<timestamp>-<id>/
       journals/
 ```
 
+Schema 2 requires new launches. Earlier JSON files cannot be resumed,
+reevaluated or compared with this checkout. Keep their HTML exports or use
+the corresponding historical checkout.
+
 The versioned [JSON report](../schemas/report.schema.json) records the ordered
 selection before preparation. Each start and finish atomically replaces the
 previous snapshot. A stopped process can leave a case marked running. Inspect
@@ -106,7 +110,7 @@ does not invalidate functional success. See [audit observability](audit-observab
 
 The summary groups successes by expected behavior and retains all planned cases
 in the denominator. The functional rate uses only evaluable cases. See
-[methodology](methodology.md) and [reading reports side by side](comparisons.md).
+[methodology](methodology.md) and [comparing experiments](comparisons.md).
 
 ## Re-evaluation
 
