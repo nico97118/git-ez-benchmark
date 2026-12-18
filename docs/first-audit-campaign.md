@@ -40,13 +40,13 @@ First rerun offline qualification and confirm the planned **one** execution:
 ```sh
 BENCH_DOCKER_TESTS=1 .venv/bin/python -m unittest discover -s tests -v
 ./bench qualify --all
-./bench campaign campaigns/audit-smoke.yaml --dry-run
+./bench run --campaign campaigns/audit-smoke.yaml --profile local-qwen --dry-run
 ```
 
 ## Explicitly invoke the local model
 
 ```sh
-./bench campaign campaigns/audit-smoke.yaml
+./bench run --campaign campaigns/audit-smoke.yaml --profile local-qwen
 ```
 
 This performs one merge of `003-concurrent-features`, whose hidden checks verify
@@ -72,27 +72,14 @@ errors and the repository before increasing the sample.
 
 ## Initial corpus, then matched model comparisons
 
-Prepare two ignored campaign files without invoking a model:
+Use the same definition for both profiles. Each preview should show 35
+operations with two repetitions, for 70 executions per launch.
 
 ```sh
-.venv/bin/python - <<'PY'
-from pathlib import Path
-import yaml
-base = yaml.safe_load(Path('campaigns/example.yaml').read_text())
-base['repetitions'] = 1
-for profile, name in [('local-qwen', 'local'), ('remote-model-a', 'remote')]:
-    definition = dict(base, name='audit-' + name, profiles=[profile])
-    Path('local/corpus-' + name + '.yaml').write_text(yaml.safe_dump(definition))
-PY
-./bench campaign local/corpus-local.yaml --dry-run
-./bench campaign local/corpus-remote.yaml --dry-run
-```
-
-Each selects **33** supported scenario-operation pairs, one repetition, one
-profile. The local corpus invocation is:
-
-```sh
-./bench campaign local/corpus-local.yaml
+./bench run --campaign campaigns/example.yaml --profile local-qwen --dry-run
+./bench run --campaign campaigns/example.yaml --profile remote-model-a --dry-run
+# After checking the plan, invoke the local model:
+./bench run --campaign campaigns/example.yaml --profile local-qwen
 ```
 
 For remote comparison, configure the ignored `remote-model-a` profile with the
@@ -104,7 +91,7 @@ settings aligned where supported; differences are reported. Only after explicit
 maintainer authorization for remote charges, invoke:
 
 ```sh
-./bench campaign local/corpus-remote.yaml
+./bench run --campaign campaigns/example.yaml --profile remote-model-a
 ./bench compare LOCAL_CAMPAIGN_ID REMOTE_CAMPAIGN_ID
 ```
 

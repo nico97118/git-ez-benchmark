@@ -3,22 +3,26 @@
 See [grouped storage and model comparisons](comparisons.md) for the current
 layout, automatic N-model report and legacy migration commands.
 
-Campaign schema version 1 is in `schemas/campaign.schema.json`.
-`campaigns/example.yaml` selects all current scenarios, their supported merge and
-rebase operations, one named profile and two repetitions: **70 executions**.
-Add profile names to compare models/providers/versions. Profiles are defined in
-an ignored separate local file; campaign definitions never contain credentials.
-Selectors support exact `ids`, descriptive `difficulty` levels, and `language`.
-Selections intersect. Only supported operations expand. Unknown profile/scenario
-IDs and empty selections fail. Parallelism is intentionally one.
+Use `bench run` with exactly one `--profile`. To migrate a campaign, set
+`schema_version: 2`, remove its `profiles` list and replace `bench campaign FILE`
+with `bench run --campaign FILE --profile NAME` for each profile. The profile
+file itself is unchanged. See [selection criteria](scenarios.md#selecting-operations).
+
+Without a campaign, a positional scenario selects exactly one operation ID (default `merge`).
+With filters or a campaign, `--operation` selects by Git type.
+Use `--id` to select all supported operations for one or more scenarios.
+A run requires a scenario, filter or campaign. The example plans 70 executions.
+The exit code is 0 for a valid preview or an entirely successful campaign,
+1 for a campaign with unsuccessful runs, and 2 for invalid input or failed
+preflight. Preflight ends before campaign allocation, including for a single case.
 
 ```sh
-./bench campaign campaigns/example.yaml --dry-run
-./bench campaign campaigns/example.yaml --max-executions 100
+./bench run --campaign campaigns/example.yaml --profile local-qwen --dry-run
+./bench run --campaign campaigns/example.yaml --profile local-qwen --max-executions 100
 ```
 
 Dry run prints the complete matrix and count without invoking git-ez, Docker or
-an LLM. Actual campaigns also print the count before starting. The default safety
+an LLM. Actual launches print the same plan before starting. The default safety
 maximum is 100 executions; the file or CLI may explicitly change it. Timeout
 precedence is campaign override, profile timeout, scenario resolution timeout,
 then 300 seconds. There are no automatic orchestration retries. Native git-ez
@@ -26,7 +30,7 @@ repair/retry settings remain part of the profile, and all command duration is
 counted. Seeds/options are recorded but are not determinism guarantees. Monetary
 caps are not offered because provider costs are not reliably available.
 
-Each campaign stores its complete public definition, selected profiles, expanded
+Each campaign stores its complete public definition, selected profile, expanded
 matrix and run links in `campaign.json`, then a `summary.json` snapshot at completion. `report` recomputes the latest
 evaluation state; the original snapshot is retained.
 The matrix is persisted before execution. Ctrl-C may leave missing matrix slots;

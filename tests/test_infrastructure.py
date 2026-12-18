@@ -163,19 +163,17 @@ class InfrastructureTests(unittest.TestCase):
         self.assertEqual(git(imported, 'remote'), '')
 
     def test_campaign_matrix_repetitions_and_limit(self):
-        definition = {'profiles': ['a', 'b'], 'repetitions': 3, 'operations': ['merge', 'rebase']}
-        expected = sum(len(data['operations']) for _, data in discover(ROOT)) * 2 * 3
-        matrix = expand(ROOT, definition, {'a': {}, 'b': {}}, expected)
+        definition = {'repetitions': 3, 'operations': ['merge', 'rebase']}
+        expected = sum(len(data['operations']) for _, data in discover(ROOT)) * 3
+        matrix = expand(ROOT, definition, {'name': 'a'}, expected).matrix
         self.assertEqual(len(matrix), expected)
         self.assertEqual({r['repetition'] for r in matrix}, {1, 2, 3})
         for maximum in [0, -1, 10]:
             with self.assertRaises(ValueError):
-                expand(ROOT, definition, {'a': {}, 'b': {}}, maximum)
+                expand(ROOT, definition, {'name': 'a'}, maximum)
         excessive = definition | {'repetitions': 10**12}
         with self.assertRaises(ValueError):
-            expand(ROOT, excessive, {'a': {}, 'b': {}}, 10)
-        with self.assertRaises(ValueError):
-            expand(ROOT, {'profiles': ['missing']}, {})
+            expand(ROOT, excessive, {'name': 'a'}, 10)
 
     def test_result_persistence_no_overwrite(self):
         a, _, _ = self.prepared()
@@ -369,9 +367,13 @@ assert not any(p.name == 'reference.sh' for p in Path('/repository').rglob('*'))
         self.assertFalse(result['timeout'])
 
     def run_scenario(self, sid='002', op='merge', **kwargs):
-        from benchmark.execution import run
-        directory, data = scenario(ROOT, sid)
-        return run(self.root, directory, data, operation(data, op), self.profile, **kwargs)
+        from benchmark.campaign import execute
+        catalog = self.root / 'scenarios'
+        if not catalog.exists():
+            catalog.symlink_to(ROOT / 'scenarios', target_is_directory=True)
+        definition = {'scenarios': {'ids': [sid]}, 'operations': [op], 'execution': kwargs}
+        output = execute(self.root, expand(self.root, definition, self.profile))
+        return output / read(output / 'campaign.json')['runs'][0]['path']
 
     def test_full_resolution_reevaluation_and_sanitization(self):
         from benchmark.evaluation import evaluate
@@ -422,16 +424,16 @@ assert not any(p.name == 'reference.sh' for p in Path('/repository').rglob('*'))
         from benchmark.reporting import compare, report
         # Only the discovery engine sees this trusted source link; Docker never mounts it.
         (self.root / 'scenarios').symlink_to(ROOT / 'scenarios', target_is_directory=True)
-        definition = {'schema_version': 1, 'name': 'fixture-campaign',
+        definition = {'schema_version': 2, 'name': 'fixture-campaign',
                       'scenarios': {'ids': ['001-clean-integration']}, 'operations': ['merge'],
-                      'profiles': ['fixture'], 'repetitions': 2}
-        configured = {'fixture': self.profile}
-        matrix = expand(self.root, definition, configured)
-        first = execute(self.root, definition, configured, matrix)
+                      'repetitions': 2}
+        plan = expand(self.root, definition, self.profile)
+        first = execute(self.root, plan)
+        self.assertFalse(read(first / 'campaign.json')['comparative'])
         document = report(self.root, first, 'model')
         self.assertEqual(document['summary']['planned'], 2)
         self.assertEqual(document['summary']['outcomes']['SUCCESS'], 2)
-        second = execute(self.root, definition, configured, matrix)
+        second = execute(self.root, plan)
         comparison = compare(self.root, first, second)
         self.assertTrue(comparison['compatible'], comparison)
         # Mark a campaign slot missing and ensure it remains in the denominator.

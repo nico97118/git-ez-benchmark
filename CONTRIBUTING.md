@@ -10,7 +10,7 @@ It is run from a source checkout, not installed as a standalone pip command.
 scripts/bootstrap.sh
 .venv/bin/python -m unittest discover -s tests -v
 ./bench list
-./bench campaign campaigns/example.yaml --profiles profiles.example.yaml --dry-run
+./bench run --campaign campaigns/example.yaml --profile local-qwen --profiles profiles.example.yaml --dry-run
 ```
 
 The default suite uses no real model, credentials or Docker daemon. Docker and

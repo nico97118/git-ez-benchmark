@@ -5,7 +5,7 @@ import sys
 import jsonschema
 import yaml
 from pathlib import Path
-from .common import inside, read
+from .common import read
 from .storage import locate
 from .scenarios import discover, load, operation, profiles, scenario, select, behavior
 
@@ -16,10 +16,12 @@ def selection_options(command):
     command.add_argument('--language')
     command.add_argument('--tag', dest='tags', action='append')
     command.add_argument('--behavior', choices=['clean', 'resolution', 'arbitration'])
-    command.add_argument('--operation', dest='operations', choices=['merge', 'rebase'], action='append')
+    command.add_argument('--operation', dest='operations', action='append')
 
 
 def filters(args):
+    if args.language is not None and not args.language.strip():
+        raise ValueError('Language cannot be empty')
     return {key: getattr(args, key) for key in
             ('ids', 'difficulty', 'language', 'tags', 'behavior', 'operations') if getattr(args, key)}
 
@@ -32,22 +34,21 @@ def parser():
     selection_options(listing)
     show = commands.add_parser('show')
     show.add_argument('scenario')
-    for name in ['prepare', 'reset', 'run']:
+    for name in ['prepare', 'reset']:
         sub = commands.add_parser(name)
         sub.add_argument('scenario')
         sub.add_argument('--operation', default='merge')
-        if name == 'run':
-            sub.add_argument('--profile', required=True)
-            sub.add_argument('--profiles', type=Path)
+    run = commands.add_parser('run', help='Run one profile against selected operations')
+    run.add_argument('scenario', nargs='?', help='Single scenario (defaults to merge)')
+    selection_options(run)
+    run.add_argument('--campaign', type=Path)
+    run.add_argument('--profile', required=True, action='append', metavar='NAME')
+    run.add_argument('--profiles', type=Path)
+    run.add_argument('--dry-run', action='store_true')
+    run.add_argument('--max-executions', type=int)
     qualify = commands.add_parser('qualify')
     qualify.add_argument('scenario', nargs='?')
     qualify.add_argument('--all', action='store_true')
-    campaign = commands.add_parser('campaign')
-    selection_options(campaign)
-    campaign.add_argument('definition', type=Path)
-    campaign.add_argument('--profiles', type=Path)
-    campaign.add_argument('--dry-run', action='store_true')
-    campaign.add_argument('--max-executions', type=int)
     evaluate = commands.add_parser('evaluate')
     evaluate.add_argument('result')
     import_audit = commands.add_parser('import-audit', help='Append an offline audit import from retained evidence')
@@ -78,17 +79,9 @@ def main(argv=None):
             directory, data = scenario(root, args.scenario)
             print(json.dumps(data, indent=2))
             print((directory / 'README.md').read_text())
-        elif args.command in {'prepare', 'reset', 'run'}:
+        elif args.command in {'prepare', 'reset'}:
             directory, data = scenario(root, args.scenario)
             op = operation(data, args.operation)
-            if args.command == 'run':
-                from .execution import run
-                configured = profiles(root, args.profiles)
-                output = run(root, directory, data, op, configured[args.profile])
-                from .reporting import report, terminal
-                document = report(root, output)
-                print(terminal(document))
-                return 0 if document['summary']['outcomes']['SUCCESS'] else 1
             from .workspace import manual
             _, repo, _ = manual(root, directory, data, op, reset=args.command == 'reset')
             print(f'NON-ISOLATED manual debugging workspace: {repo}')
@@ -104,20 +97,41 @@ def main(argv=None):
                 print(f'{data["id"]}: {document["status"]} ({output})', flush=True)
                 failed |= document['status'] != 'PASS'
             return int(failed)
-        elif args.command == 'campaign':
+        elif args.command == 'run':
             from .campaign import execute, expand
-            definition = load(root, args.definition, 'campaign')
+            from .reporting import terminal
+            definition = (load(root, args.campaign, 'campaign') if args.campaign
+                          else {'schema_version': 2, 'name': 'cli'})
+            criteria = filters(args)
+            if args.scenario is not None:
+                if args.ids:
+                    raise ValueError('Use either a positional scenario or --id')
+                criteria['ids'] = [args.scenario]
+                if not args.campaign:
+                    operations = criteria.pop('operations', ['merge'])
+                    if len(operations) != 1:
+                        raise ValueError('Use --id to select multiple operations')
+                    criteria['operation_id'] = operations[0]
+            if not criteria and not args.campaign:
+                raise ValueError('Specify a scenario, filters or --campaign')
+            if len(args.profile) != 1:
+                raise ValueError('Specify exactly one --profile')
+            name = args.profile[0]
             configured = profiles(root, args.profiles)
-            matrix = expand(root, definition, configured, args.max_executions, filters=filters(args))
-            print(f'Total planned executions: {len(matrix)}', flush=True)
+            if name not in configured:
+                raise ValueError('Unknown profile: ' + name)
+            plan = expand(root, definition, configured[name], args.max_executions, filters=criteria)
+            print(f'Total planned executions: {len(plan.matrix)}')
             if args.dry_run:
-                print(json.dumps(matrix, indent=2))
-            else:
-                output = execute(root, definition, configured, matrix)
-                from .reporting import report, terminal
-                document = report(root, output)
-                print(terminal(document))
-                return int(document['summary']['outcomes']['SUCCESS'] != len(matrix))
+                print(json.dumps(plan.matrix, indent=2))
+                return 0
+            for row in plan.matrix:
+                print(f"  {row['scenario']} {row['operation']} #{row['repetition']} {row['profile']}")
+            sys.stdout.flush()
+            output = execute(root, plan)
+            document = read(output / 'summary.json')
+            print(terminal(document))
+            return int(document['summary']['outcomes']['SUCCESS'] != len(plan.matrix))
         elif args.command == 'evaluate':
             from .evaluation import evaluate
             output = locate(root, args.result)

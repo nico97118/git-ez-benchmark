@@ -7,9 +7,7 @@ from audit_endpoint import endpoint, finish, read_file, success_steps, write_fil
 from benchmark.audit import PROVENANCE, reimport
 from benchmark.campaign import execute, expand
 from benchmark.common import dump, identifier, read, sha256
-from benchmark.execution import run
 from benchmark.reporting import report, terminal
-from benchmark.scenarios import operation, scenario
 
 ROOT = Path(__file__).resolve().parent.parent
 BINARY = os.environ.get('BENCH_AUDIT_BINARY')
@@ -36,16 +34,17 @@ class ActualBinaryQualification(unittest.TestCase):
 
     def execute_case(self, sid, op, steps, expected, state, verify=None, check=None, settings=None):
         with endpoint({'case': steps}) as (port, requests):
-            directory, data = scenario(ROOT, sid)
             profile = self.profile(port, 'case')
             profile['settings'].update(settings or {})
             if check is not None:
                 profile['check'] = check
-            output = run(ROOT, directory, data, operation(data, op), profile)
+            plan = expand(ROOT, {'scenarios': {'ids': [sid]}, 'operations': [op]}, profile)
+            campaign = execute(ROOT, plan)
+            output = campaign / read(campaign / 'campaign.json')['runs'][0]['path']
         result = report(ROOT, output)
         record = result['run']
         dump(self.output / (output.name + '.json'), result)
-        self.cases.append({'id': output.name, 'scenario': data['id'], 'operation': op,
+        self.cases.append({'id': output.name, 'scenario': record['scenario']['id'], 'operation': op,
                            'status': record['status'], 'audit_state': record.get('resolution', {}).get('audit', {}).get('state'),
                            'fixture_requests': len(requests), 'executable': record['executable'], 'environment': record['environment']})
         self.assertEqual(record['status'], expected, (result, read(output / 'error.json') if (output / 'error.json').exists() else None))
@@ -170,19 +169,22 @@ class ActualBinaryQualification(unittest.TestCase):
 
     def test_campaign_mixed_audit_coverage(self):
         with endpoint({'good': success_steps(), 'failed': [read_file(), {'status': 503}]}) as (port, requests):
-            profiles = {mode: self.profile(port, mode) for mode in ['good', 'failed']}
-            definition = {'schema_version': 1, 'name': 'offline-audit', 'profiles': ['good', 'failed'], 'repetitions': 1,
-                          'scenarios': {'ids': ['001-clean-integration', '002-textual-modification']}, 'operations': ['merge']}
-            output = execute(ROOT, definition, profiles, expand(ROOT, definition, profiles))
-        document = report(ROOT, output, 'model')
-        dump(self.output / 'campaign-report.json', document)
-        (self.output / 'campaign-report.txt').write_text(terminal(document) + '\n')
-        s = document['summary']
-        self.assertEqual(s['planned'], 4)
-        self.assertEqual(s['outcomes']['SUCCESS'], 3)
-        self.assertEqual(s['outcomes']['PROVIDER_ERROR'], 1)
-        self.assertEqual(s['observability']['states']['valid'], 4)
-        self.assertEqual(s['observability']['states']['missing'], 0)
-        self.assertEqual(s['observability']['metrics']['input_tokens']['coverage'],
-                         {'complete': 3, 'partial': 1, 'unavailable': 0, 'not_applicable': 0})
-        self.cases.append({'campaign': output.name, 'status': 'PASS', 'fixture_requests': len(requests)})
+            definition = {'scenarios': {'ids': ['001-clean-integration', '002-textual-modification']},
+                          'operations': ['merge']}
+            for mode in ('good', 'failed'):
+                before = len(requests)
+                output = execute(ROOT, expand(ROOT, definition, self.profile(port, mode)))
+                document = report(ROOT, output, 'model')
+                dump(self.output / f'{mode}-report.json', document)
+                (self.output / f'{mode}-report.txt').write_text(terminal(document) + '\n')
+                summary = document['summary']
+                failures = int(mode == 'failed')
+                self.assertEqual(summary['planned'], 2)
+                self.assertEqual(summary['outcomes']['SUCCESS'], 2 - failures)
+                self.assertEqual(summary['outcomes']['PROVIDER_ERROR'], failures)
+                observations = summary['observability']
+                self.assertEqual(observations['states']['valid'], 2)
+                self.assertEqual(observations['metrics']['input_tokens']['coverage'],
+                                 {'complete': 2 - failures, 'partial': failures,
+                                  'unavailable': 0, 'not_applicable': 0})
+                self.cases.append({'campaign': output.name, 'status': 'PASS', 'fixture_requests': len(requests) - before})
