@@ -11,8 +11,8 @@ separate models in every table, chart and scenario matrix.
 scripts/build-image.sh
 scripts/build-image.sh --polyglot
 # Configure Linux binaries and model IDs in the ignored profiles.local.yaml.
-./bench campaign campaigns/example.yaml --dry-run
-./bench campaign campaigns/example.yaml
+./bench run --campaign campaigns/example.yaml --profile local-qwen --dry-run
+./bench run --campaign campaigns/example.yaml --profile local-qwen
 ./bench groups
 ./bench report CORPUS_PATH/GIT_EZ_GROUP
 ```
@@ -23,12 +23,9 @@ references. A group report writes `report.json` and standalone `report.html` in
 the group directory. `--json` also prints the document to stdout. Generation is
 completely offline: it invokes neither Docker, a model nor an evaluator.
 
-Use a separate invocation or multiple profiles for more models. A campaign must
-use a single git-ez version/binary and shared execution limits across profiles.
-To test another git-ez binary, launch a separate campaign; it receives another
-group and is never compared across that boundary. Three repetitions over the
-current corpus produce 99 runs per profile. Two profiles require an explicit
-higher execution limit (198 runs), for example `--max-executions 198`.
+Launch each profile separately. Different git-ez binaries or effective
+execution limits create separate groups. Three repetitions over the current
+corpus produce 105 runs per launch and require `--max-executions 105`.
 
 ## Layout and identities
 
@@ -57,7 +54,7 @@ Names use hash prefixes; manifest identities use complete SHA-256 values and
 collisions or modified manifests are rejected. Schemas live in
 `schemas/corpus.schema.json`, `group.schema.json` and `comparison.schema.json`.
 
-The reference contains the entire discovered corpus, operations, scenario and
+The reference contains the selected scenarios and operations, scenario and
 evaluation fingerprints, deterministic initial Git states, shared limits, actual
 resolution/evaluation image identities, architecture and Git versions. It also
 includes explicit versioned execution/evaluation contracts and the evaluation
@@ -86,8 +83,7 @@ protocol are not assumed to serve the same model.
 ## Coverage, failures and repetitions
 
 Only campaigns whose immutable plan covers **every scenario-operation pair for
-every profile** contribute to the comparison KPI. `bench run` and deliberately
-filtered campaigns remain inspectable but are listed as partial experiments.
+the selected profile** contribute to the comparison KPI. Partial selections remain inspectable but are listed as partial experiments.
 An interrupted full campaign remains eligible: its missing planned executions
 stay in the denominator. Nothing is retried or removed to improve success rates.
 
@@ -126,9 +122,8 @@ input campaign/run fingerprints and include the same data used by HTML.
 
 IDs and safe relative paths work after migration. Lookup traverses only managed
 layout levels, never retained repository contents; symlinks, parent traversal,
-escaping paths and ambiguous IDs are rejected. An early single-run preflight
-failure whose executable cannot be identified is retained under
-`results/unclassified/` as an infrastructure error.
+escaping paths and ambiguous IDs are rejected. A preflight failure stops the launch before
+any model invocation or campaign allocation.
 
 The old two-campaign `compare` command remains available for detailed pair
 diagnostics within one group. Use `report GROUP_PATH` for the new N-model

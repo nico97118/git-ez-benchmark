@@ -1,10 +1,9 @@
-schema_version: 1
+schema_version: 2
 name: local-comparison
 scenarios:
   difficulty: [1, 2, 3, 4]
 operations: [merge, rebase]
 repetitions: 2
-profiles: [local-qwen]
 execution:
   parallelism: 1
   timeout: 300

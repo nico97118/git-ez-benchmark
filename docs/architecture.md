@@ -92,9 +92,9 @@ when pinned apt versions disappear. Additional toolchains require an explicit
 scenario image. Both resolution/evaluation image identities are recorded.
 
 Reference preparation lives in `benchmark/preparation.py`; result allocation and
-safe lookup live in `benchmark/storage.py`. Full campaigns resolve the entire
-corpus before invoking a model. Individual runs resolve only the selected
-scenario-operation and use an `individual` reference scope. They cannot
+safe lookup live in `benchmark/storage.py`. Every launch pins the selected
+scenario-operation pairs before invoking a model. Partial selections use the
+`individual` reference scope. They cannot
 contribute to global comparison KPIs, even if that reference has only one case.
 Selecting an individual scenario validates its own definition without requiring
 unrelated scenarios or toolchains to be usable.

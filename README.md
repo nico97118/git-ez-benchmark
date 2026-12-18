@@ -4,9 +4,9 @@ A functional benchmark for the [Go implementation of git-ez](https://github.com/
 It measures whether native Git merges and rebases preserve the behavior intended
 by both branches, using independent tests rather than LLM grading or a source-code match.
 
-The corpus contains **17 self-contained synthetic scenarios, 33 merge/rebase cases,
+The corpus contains **19 self-contained synthetic scenarios, 35 merge/rebase cases,
 and 11 language/template classifications**. It covers clean integrations, overlapping
-edits, renames, API migrations and successive rebase conflicts. This is a small
+edits, renames, API migrations, successive rebase conflicts and decisions requiring human arbitration. This is a small
 experimental test bench for git-ez, not a general model leaderboard.
 
 ## How it works
@@ -80,13 +80,17 @@ binary cannot run in the container. Nothing downloads or replaces it automatical
 ```sh
 cp profiles.example.yaml profiles.local.yaml
 # Edit executable paths, exact model IDs and settings in this ignored local file.
-./bench campaign campaigns/example.yaml --dry-run
+./bench run --campaign campaigns/example.yaml --profile local-qwen --dry-run
+./bench run --tag human-arbitration --profile local-qwen --dry-run
 # The next two commands invoke your configured model and may incur charges:
 ./bench run 004 --operation rebase --profile local-qwen
-./bench campaign campaigns/example.yaml
+./bench run --campaign campaigns/example.yaml --profile local-qwen
 ./bench groups
 ./bench report CORPUS_PATH/GIT_EZ_GROUP
 ```
+
+Use one `--profile` per launch. See [selection filters](docs/scenarios.md#selecting-operations)
+and [campaign migration](docs/results.md) for YAML examples.
 
 The example campaign plans **70 executions per profile** (35 cases × 2 repetitions).
 The dry run requires no executable or model connection. `groups` prints paths to

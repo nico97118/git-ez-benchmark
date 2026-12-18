@@ -110,7 +110,7 @@ to host networking and requires Docker host networking support. Keep the
 provider endpoint as seen from the host. Evaluation still runs with
 `network: none`.
 
-`./bench run ...` and a campaign without `--dry-run` are explicit authorization to
+Running `./bench run` without `--dry-run` authorizes the benchmark to
 invoke the selected model and may incur charges. There is no automatic remote
 probe and no paid request in bootstrap, qualification or infrastructure tests.
 A dry run parses profiles and expands the matrix without inspecting executables,

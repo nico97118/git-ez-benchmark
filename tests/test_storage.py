@@ -33,12 +33,13 @@ class StorageFixture:
     def tearDown(self):
         self.temporary.cleanup()
 
-    def context(self, profiles=None, timeout=None):
+    def context(self, profile=None, timeout=None):
         image = {'id': 'sha256:' + '1'*64, 'architecture': 'arm64', 'os': 'linux', 'image': 'fixture', 'digests': []}
         def response(docker, command, *args, **kwargs):
             return {'exit_code': 0, 'timeout': False, 'stdout': 'git version fixture\n' if command[0] == 'git' else 'git-ez fixture\n', 'stderr': ''}
         with patch('benchmark.execution.Docker.inspect', return_value=image), patch('benchmark.execution.Docker.run', new=response):
-            return preflight(self.root, profiles or self.profiles, timeout)
+            from benchmark.scenarios import select
+            return preflight(self.root, profile or self.profiles['a'], select(self.root), timeout)
 
     def campaign(self, context=None, partial=False, missing=(), campaign_id='campaign-fixture'):
         context = context or self.context()
@@ -112,12 +113,10 @@ class StorageTests(StorageFixture, unittest.TestCase):
         self.assertEqual(original['group'], revised['group'])
         self.assertNotIn('git_version', original['corpus']['cases'][0]['initial'])
 
-    def test_limits_checked_before_version_probe(self):
-        bad = copy.deepcopy(self.profiles); bad['b']['settings']['agentMaxTurns'] = 99
-        with patch('benchmark.execution.Docker.inspect') as inspect:
-            with self.assertRaisesRegex(ValueError, 'share resolution limits'):
-                self.context(bad)
-        self.assertFalse(inspect.called)
+    def test_different_limits_create_distinct_groups(self):
+        changed = copy.deepcopy(self.profiles['b'])
+        changed['settings']['agentMaxTurns'] = 99
+        self.assertNotEqual(self.context()['group'], self.context(changed)['group'])
 
     def test_proposal_check_budget_is_shared_across_models(self):
         profiles = copy.deepcopy(self.profiles)
@@ -129,10 +128,7 @@ class StorageTests(StorageFixture, unittest.TestCase):
         self.assertNotIn('validationAttempts', configuration(a)['settings'])
         b['settings'].pop('validationAttempts')
         b['settings']['validationattempts'] = 4
-        with patch('benchmark.execution.Docker.inspect') as inspect:
-            with self.assertRaisesRegex(ValueError, 'share resolution limits'):
-                self.context(profiles)
-        inspect.assert_not_called()
+        self.assertNotEqual(self.context(a)['group'], self.context(b)['group'])
 
     def test_ambiguous_budget_cannot_depend_on_serialized_key_order(self):
         profile = self.profiles['a']
@@ -245,7 +241,7 @@ class IndividualPreparationTests(StorageFixture, unittest.TestCase):
         with patch('benchmark.execution.Docker.inspect', return_value=image), \
              patch('benchmark.execution.Docker.run', return_value=response), \
              patch('benchmark.workspace.prepare', wraps=prepare) as prepared:
-            context = preflight(self.root, self.profiles, selected=(directory, data, data['operations'][0]))
+            context = preflight(self.root, self.profiles['a'], [(directory, data, data['operations'][0])])
         self.assertEqual(prepared.call_count, 1)
         self.assertEqual(context['corpus']['scope'], 'individual')
         self.assertEqual(len(context['corpus']['cases']), 1)

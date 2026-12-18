@@ -83,7 +83,8 @@ def select(root, *criteria):
     for path, data in discover(root, manifests=selected):
         if all(matches(data, filters) for filters in criteria):
             for op in data['operations']:
-                if all(not f.get('operations') or op['type'] in f['operations'] for f in criteria):
+                if all(f.get('operation_id', op['id']) == op['id'] and
+                       (not f.get('operations') or op['type'] in f['operations']) for f in criteria):
                     cases.append((path, data, op))
     if not cases:
         raise ValueError('Selection matches no operations')

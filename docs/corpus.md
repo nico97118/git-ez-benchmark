@@ -25,8 +25,10 @@ Use the Go implementation of git-ez for actual model runs.
 | 015 | Java | 3 | merge, rebase | HTTP method matching with secure path segment boundaries |
 | 016 | PHP | 2 | merge, rebase | Configuration namespaces and explicit null/false/zero values |
 | 017 | C# | 3 | merge, rebase | UTC calendar migration and holiday exclusions |
+| 018 | Python | 2 | merge | Incompatible backorder policies requiring arbitration |
+| 019 | Python | 2 | merge | Missing refund threshold requiring arbitration |
 
-There are seventeen scenarios and thirty-three scenario-operation cases, covering
+There are nineteen scenarios and thirty-five scenario-operation cases, covering
 eleven language/template classifications. Difficulty is
 classification, not a scoring weight. No level 5 is claimed: these projects are
 synthetic, not extracted from real software history. Production-inspired does
@@ -71,14 +73,13 @@ are never modified by these compilation artifacts.
 ./bench show 009
 ./bench prepare 009 --operation rebase  # non-isolated manual inspection
 ./bench qualify --all                  # Docker, no model
-./bench campaign campaigns/example.yaml --dry-run
+./bench run --campaign campaigns/example.yaml --profile local-qwen --dry-run
 ```
 
 The example campaign automatically discovers these scenarios. With one profile
 and two repetitions its matrix has **70 executions**. Review
-the dry-run before explicitly starting a paid campaign. Two profiles with two
-repetitions require 140 executions, exceeding the unchanged default limit of 100;
-raise the limit explicitly only when that full matrix is intended. Existing campaigns and
+the dry-run before explicitly starting a paid campaign. Two profiles require two
+independent launches, each below the default limit of 100. Existing campaigns and
 results retain their recorded matrix and scenario fingerprints; adding fixtures
 does not add observations to past campaigns or make different corpora directly
 comparable.
@@ -163,7 +164,7 @@ textual, API migration and multi-commit rebase scenarios. Set the profile to
 the candidate binary and the intended model before running it.
 
 ```sh
-./bench campaign campaigns/rc-qualification.yaml --profiles profiles.local.yaml --dry-run
+./bench run --campaign campaigns/rc-qualification.yaml --profile local-qwen --profiles profiles.local.yaml --dry-run
 ```
 
 Check the actual binary SHA-256, independent validation verdicts and model-call
