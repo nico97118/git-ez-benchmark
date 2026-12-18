@@ -5,7 +5,9 @@ from pathlib import Path
 from .common import dump, identifier, redact
 from .execution import run
 from .preparation import preflight
-from .reporting import report
+from .reporting import report, run_record
+from .report import new_report, pin, finish, save
+from .views import render
 from .scenarios import select
 from .storage import allocate_campaign
 
@@ -40,6 +42,8 @@ def execute(root, plan):
     profile = plan.profile
     context = preflight(root, profile, plan.cases, timeout)
     output, record = allocate_campaign(context, plan.definition, {profile['name']: profile}, plan.matrix)
+    document = new_report(output.name, plan)
+    pin(document, context)
     corpus = context['corpus']
     binary = context['binaries'][profile['name']]
     references = {}
@@ -55,5 +59,8 @@ def execute(root, plan):
         record['runs'].append({'matrix_index': index, 'id': run_id, 'path': 'runs/' + run_id})
         dump(output / 'campaign.json', redact(record))
         run(root, *case, profile, campaign=output.name, output=output / 'runs' / run_id, reference=reference)
+        finish(document['cases'][index], run_record(output / 'runs' / run_id))
+    save(output, document)
+    render(output / 'report.json')
     dump(output / 'summary.json', report(root, output))
     return output

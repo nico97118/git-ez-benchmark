@@ -80,10 +80,10 @@ class LaunchTests(unittest.TestCase):
 
     def test_campaign_exit_status(self):
         for successes, expected in [(1, 0), (0, 1)]:
-            summary = {'summary': {'outcomes': {'SUCCESS': successes}}}
+            summary = {'summary': {'success': successes}}
             with patch('benchmark.campaign.execute', return_value=ROOT), \
                  patch('benchmark.cli.read', return_value=summary), \
-                 patch('benchmark.reporting.terminal', return_value='summary'), redirect_stdout(StringIO()):
+                 patch('benchmark.views.terminal', return_value='summary'), redirect_stdout(StringIO()):
                 code = main(['run', '001', '--profile', 'local-qwen',
                              '--profiles', str(ROOT / 'profiles.example.yaml')])
                 self.assertEqual(code, expected)

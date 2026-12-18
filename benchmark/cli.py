@@ -99,7 +99,7 @@ def main(argv=None):
             return int(failed)
         elif args.command == 'run':
             from .campaign import execute, expand
-            from .reporting import terminal
+            from .views import terminal
             definition = (load(root, args.campaign, 'campaign') if args.campaign
                           else {'schema_version': 2, 'name': 'cli'})
             criteria = filters(args)
@@ -129,9 +129,9 @@ def main(argv=None):
                 print(f"  {row['scenario']} {row['operation']} #{row['repetition']} {row['profile']}")
             sys.stdout.flush()
             output = execute(root, plan)
-            document = read(output / 'summary.json')
+            document = read(output / 'report.json')
             print(terminal(document))
-            return int(document['summary']['outcomes']['SUCCESS'] != len(plan.matrix))
+            return int(document['summary']['success'] != len(plan.matrix))
         elif args.command == 'evaluate':
             from .evaluation import evaluate
             output = locate(root, args.result)
@@ -144,6 +144,10 @@ def main(argv=None):
             from .audit import reimport
             print(json.dumps(reimport(locate(root, args.result)), indent=2))
         elif args.command == 'report':
+            if Path(args.result).is_file():
+                from .views import render
+                print(render(Path(args.result)))
+                return 0
             from .reporting import report, terminal
             output = locate(root, args.result)
             if (output / 'group.json').is_file():
