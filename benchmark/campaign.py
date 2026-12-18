@@ -2,14 +2,12 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from .common import dump, identifier, redact
 from .execution import run
 from .preparation import preflight
-from .reporting import report, run_record
 from .report import new_report, pin, finish, save
 from .views import render
 from .scenarios import select
-from .storage import allocate_campaign
+from .storage import allocate
 
 
 @dataclass
@@ -38,29 +36,36 @@ def expand(root, definition, profile, max_executions=None, *, filters=None):
 
 
 def execute(root, plan):
-    timeout = plan.definition.get('execution', {}).get('timeout')
-    profile = plan.profile
-    context = preflight(root, profile, plan.cases, timeout)
-    output, record = allocate_campaign(context, plan.definition, {profile['name']: profile}, plan.matrix)
+    output = allocate(root, 'run')
     document = new_report(output.name, plan)
-    pin(document, context)
-    corpus = context['corpus']
-    binary = context['binaries'][profile['name']]
-    references = {}
-    for case, pinned in zip(plan.cases, corpus['cases'], strict=True):
-        reference = pinned | {'executable': {k: binary[k] for k in ('version', 'sha256')},
-                              'evaluation_revision': corpus['evaluation_revision'],
-                              'evaluation_contract': corpus['evaluation_contract']}
-        references[pinned['scenario'], pinned['operation']['id']] = (case, reference)
-    for index, row in enumerate(plan.matrix):
-        print(f'[{index + 1}/{len(plan.matrix)}] {row["scenario"]} {row["operation"]} {row["profile"]}', flush=True)
-        case, reference = references[row['scenario'], row['operation']]
-        run_id = identifier('run')
-        record['runs'].append({'matrix_index': index, 'id': run_id, 'path': 'runs/' + run_id})
-        dump(output / 'campaign.json', redact(record))
-        run(root, *case, profile, campaign=output.name, output=output / 'runs' / run_id, reference=reference)
-        finish(document['cases'][index], run_record(output / 'runs' / run_id))
     save(output, document)
+    print(f'Report: {output / "report.json"}', flush=True)
+    try:
+        context = preflight(root, plan.profile, plan.cases, plan.definition.get('execution', {}).get('timeout'))
+    except Exception:
+        document['error'] = 'preparation_failed'
+        save(output, document)
+        raise
+    pin(document, context)
+    references = {}
+    for case, pinned in zip(plan.cases, context['cases'], strict=True):
+        reference = pinned | {'executable': context['binary'],
+                              'evaluation_revision': context['evaluation_revision'],
+                              'evaluation_contract': context['evaluation_contract']}
+        references[pinned['scenario'], pinned['operation']['id']] = (case, reference)
+    for index, row in enumerate(document['cases'], 1):
+        print(f'[{index}/{len(plan.matrix)}] {row["scenario"]} {row["operation"]} {row["profile"]}', flush=True)
+        case, reference = references[row['scenario'], row['operation']]
+        row['state'] = 'running'
+        save(output, document)
+        try:
+            record = run(root, *case, plan.profile, campaign=output.name,
+                         output=output / 'artifacts' / row['id'], reference=reference)
+            finish(row, record)
+        except (Exception, KeyboardInterrupt):
+            row['state'] = 'interrupted'
+            save(output, document)
+            raise
+        save(output, document)
     render(output / 'report.json')
-    dump(output / 'summary.json', report(root, output))
     return output

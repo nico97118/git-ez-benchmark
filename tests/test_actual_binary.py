@@ -7,7 +7,8 @@ from audit_endpoint import endpoint, finish, read_file, success_steps, write_fil
 from benchmark.audit import PROVENANCE, reimport
 from benchmark.campaign import execute, expand
 from benchmark.common import dump, identifier, read, sha256
-from benchmark.reporting import report, terminal
+from benchmark.report import load_report
+from benchmark.views import terminal
 
 ROOT = Path(__file__).resolve().parent.parent
 BINARY = os.environ.get('BENCH_AUDIT_BINARY')
@@ -40,11 +41,14 @@ class ActualBinaryQualification(unittest.TestCase):
                 profile['check'] = check
             plan = expand(ROOT, {'scenarios': {'ids': [sid]}, 'operations': [op]}, profile)
             campaign = execute(ROOT, plan)
-            output = campaign / read(campaign / 'campaign.json')['runs'][0]['path']
-        result = report(ROOT, output)
-        record = result['run']
-        dump(self.output / (output.name + '.json'), result)
-        self.cases.append({'id': output.name, 'scenario': record['scenario']['id'], 'operation': op,
+            output = campaign / 'artifacts/case-00001'
+        result = load_report(campaign / 'report.json')
+        record = read(output / 'metadata.json')
+        record['evaluation'] = read(output / 'evaluation.json')
+        record['semantic_outcome'] = record['evaluation']['semantic_outcome']
+        self.assertEqual(result['cases'][0]['status'], expected)
+        dump(self.output / (campaign.name + '.json'), result)
+        self.cases.append({'id': campaign.name, 'scenario': record['scenario']['id'], 'operation': op,
                            'status': record['status'], 'audit_state': record.get('resolution', {}).get('audit', {}).get('state'),
                            'fixture_requests': len(requests), 'executable': record['executable'], 'environment': record['environment']})
         self.assertEqual(record['status'], expected, (result, read(output / 'error.json') if (output / 'error.json').exists() else None))
@@ -57,7 +61,7 @@ class ActualBinaryQualification(unittest.TestCase):
         def verify(record, requests):
             self.assertEqual(requests, [])
             self.assertEqual(record['resolution']['audit']['summary']['llm']['model_calls'], 0)
-            self.assertEqual(record['resolution']['metrics']['input_tokens'], 0)
+            self.assertEqual(record['resolution']['audit']['summary']['llm']['usage']['input_tokens']['value'], 0)
             self.assertEqual(record['resolution']['audit']['summary']['validation']['executions'], 0)
         self.execute_case('001', 'merge', [], 'SUCCESS', 'valid', verify, check=['false'])
 
@@ -79,7 +83,7 @@ class ActualBinaryQualification(unittest.TestCase):
                      {'oldString': 'def greeting(name)\n', 'newString': 'def greeting(name):\n'}]}}, finish()]
         check = ['python3', '-c', 'compile(open("app.py").read(), "app.py", "exec")']
         output = self.execute_case('002', 'merge', steps, 'SUCCESS', 'valid', check=check)
-        record = report(ROOT, output)['run']
+        record = read(output / 'metadata.json')
         self.assertEqual(record['evaluation_status'], 'PASS')
         summary = record['resolution']['audit']['summary']
         self.assertEqual(summary['resolution']['attempts'], 2)
@@ -174,17 +178,16 @@ class ActualBinaryQualification(unittest.TestCase):
             for mode in ('good', 'failed'):
                 before = len(requests)
                 output = execute(ROOT, expand(ROOT, definition, self.profile(port, mode)))
-                document = report(ROOT, output, 'model')
+                document = load_report(output / 'report.json')
                 dump(self.output / f'{mode}-report.json', document)
                 (self.output / f'{mode}-report.txt').write_text(terminal(document) + '\n')
                 summary = document['summary']
                 failures = int(mode == 'failed')
                 self.assertEqual(summary['planned'], 2)
                 self.assertEqual(summary['outcomes']['SUCCESS'], 2 - failures)
-                self.assertEqual(summary['outcomes']['PROVIDER_ERROR'], failures)
-                observations = summary['observability']
-                self.assertEqual(observations['states']['valid'], 2)
-                self.assertEqual(observations['metrics']['input_tokens']['coverage'],
-                                 {'complete': 2 - failures, 'partial': failures,
-                                  'unavailable': 0, 'not_applicable': 0})
+                self.assertEqual(summary['outcomes'].get('PROVIDER_ERROR', 0), failures)
+                self.assertEqual([r['audit'] for r in document['cases']], ['valid', 'valid'])
+                coverage = [r['metrics']['input_tokens']['status'] for r in document['cases']]
+                self.assertEqual(coverage.count('complete'), 2 - failures)
+                self.assertEqual(coverage.count('partial'), failures)
                 self.cases.append({'campaign': output.name, 'status': 'PASS', 'fixture_requests': len(requests) - before})

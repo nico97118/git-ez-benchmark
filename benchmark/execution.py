@@ -245,14 +245,12 @@ def run(root, directory, data, op, profile, *, campaign, output, reference):
                 if resolution is not None:
                     observed['consistency_diagnostics'] = consistency(observed, resolution, final, op, profile=profile)
                     resolution['audit'] = observed
-                    from .metrics import failure_origin, legacy_metrics
+                    from .metrics import failure_origin
                     try:
                         resolution['failure_origin'] = failure_origin(resolution)
-                        resolution['metrics'] = legacy_metrics(resolution)
                     except Exception:
                         resolution['audit'] = observation('collection_error', 'Audit metric normalization failed')
                         resolution['failure_origin'] = 'unknown' if resolution['exit_code'] else None
-                        resolution['metrics'] = legacy_metrics(resolution)
                     resolution = redact(resolution, secrets)
                     dump(output / 'resolution.json', resolution)
                     metadata['resolution'] = {k: v for k, v in resolution.items() if k not in {'stdout', 'stderr'}}
@@ -278,4 +276,6 @@ def run(root, directory, data, op, profile, *, campaign, output, reference):
         metadata['evaluation_status'] = evaluation['evaluation_status']
         metadata['status'] = evaluation['status']
         dump(output / 'metadata.json', redact(metadata, secrets))
-    return output
+        metadata['evaluation'] = evaluation
+        metadata['semantic_outcome'] = evaluation['semantic_outcome']
+    return metadata

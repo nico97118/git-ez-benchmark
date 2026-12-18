@@ -80,7 +80,7 @@
           },
           "repetition": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 1
           },
           "expected": {
             "enum": [
@@ -99,7 +99,15 @@
             ]
           },
           "status": {
-            "type": "string"
+            "enum": [
+              "SUCCESS",
+              "FUNCTIONAL_FAILURE",
+              "RESOLUTION_FAILED",
+              "EVALUATION_ERROR",
+              "PROVIDER_ERROR",
+              "INFRASTRUCTURE_ERROR",
+              "TIMEOUT"
+            ]
           },
           "reason": {
             "type": "string"
@@ -124,6 +132,8 @@
                 "value",
                 "status"
               ],
+              "if": {"properties": {"status": {"enum": ["complete", "partial"]}}},
+              "then": {"properties": {"value": {"type": "number"}}},
               "properties": {
                 "value": {
                   "type": [
@@ -132,7 +142,12 @@
                   ]
                 },
                 "status": {
-                  "type": "string"
+                  "enum": [
+                    "complete",
+                    "partial",
+                    "unavailable",
+                    "not_applicable"
+                  ]
                 }
               }
             }
@@ -186,6 +201,12 @@
           },
           "previous_status": {
             "type": "string"
+          },
+          "functional": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
@@ -221,6 +242,13 @@
                 "checks",
                 "metrics"
               ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "status"
+                ]
+              }
             }
           }
         ]
@@ -243,6 +271,12 @@
       "type": "string"
     },
     "error": {
+      "type": "string"
+    },
+    "endpoint_digest": {
+      "type": "string"
+    },
+    "audit_contract": {
       "type": "string"
     }
   },

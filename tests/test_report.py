@@ -2,6 +2,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from benchmark.campaign import expand
 from benchmark.report import finish, load_report, new_report, save
@@ -41,6 +42,24 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn('private note', self.path.read_text())
         self.assertNotIn('/private/binary', self.path.read_text())
 
+    def test_technical_verdict_takes_precedence_over_audit_origin(self):
+        doc = new_report('demo', expand(ROOT, {}, PROFILE, filters={'ids': ['001']}))
+        for row, status in zip(doc['cases'], ['TIMEOUT', 'INFRASTRUCTURE_ERROR'], strict=True):
+            finish(row, {'status': status, 'resolution': {'failure_origin': 'unknown'}})
+        save(self.path.parent, doc)
+        self.assertEqual(load_report(self.path)['summary']['issues'], {'TIMEOUT': 1, 'INFRASTRUCTURE_ERROR': 1})
+
+    def test_invalid_metric_is_rejected_before_aggregation(self):
+        import jsonschema
+        from benchmark.common import dump
+        doc = new_report('demo', expand(ROOT, {}, PROFILE, filters={'ids': ['001']}))
+        finish(doc['cases'][0], {'status': 'SUCCESS'})
+        save(self.path.parent, doc)
+        doc['cases'][0]['metrics']['wall_seconds']['status'] = 'complete'
+        dump(self.path, doc)
+        with self.assertRaises(jsonschema.ValidationError):
+            load_report(self.path)
+
     def test_missing_is_not_zero(self):
         doc = new_report('demo', expand(ROOT, {}, PROFILE, filters={'ids': ['001']}))
         finish(doc['cases'][0], {'status': 'SUCCESS', 'resolution': resolution(example('native-success'))})
@@ -48,3 +67,82 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(doc['summary']['completed'], 1)
         self.assertEqual(doc['cases'][0]['metrics']['llm.model_calls']['value'], 0)
         self.assertIn('pending', render(self.path).read_text())
+
+
+    def test_partial_report_survives_replace_failure(self):
+        doc = new_report('demo', expand(ROOT, {}, PROFILE, filters={'ids': ['001']}))
+        save(self.path.parent, doc)
+        doc['cases'][0]['state'] = 'running'
+        with patch.object(Path, 'replace', side_effect=OSError('interrupted')):
+            with self.assertRaises(OSError):
+                save(self.path.parent, doc)
+        self.assertEqual(load_report(self.path)['cases'][0]['state'], 'pending')
+
+    def test_parallel_runs_and_interruption(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from benchmark.campaign import execute
+        root = self.path.parent
+        archive = root / 'results/corpus-old/report.json'
+        archive.parent.mkdir(parents=True)
+        archive.write_text('leave intact')
+        plan = expand(ROOT, {}, PROFILE, filters={'ids': ['001']})
+        barrier = Barrier(2)
+
+        def resolve(*args, **kwargs):
+            if kwargs['output'].name == 'case-00001' and barrier.wait(timeout=10) == 0:
+                raise KeyboardInterrupt
+            return {'status': 'SUCCESS'}
+
+        context = {'binary': {}, 'execution_contract': 4, 'evaluation_revision': 'rev',
+                   'evaluation_contract': 'contract', 'cases': [
+                       {'scenario': data['id'], 'operation': op, 'initial': {},
+                        'limits': {'check': []}, 'resolution_image': {}, 'evaluation_image': {},
+                        'scenario_fingerprint': 'scenario', 'evaluation_fingerprint': 'tests'}
+                       for _, data, op in plan.cases]}
+        with patch('benchmark.campaign.preflight', return_value=context), \
+             patch('benchmark.campaign.run', side_effect=resolve), ThreadPoolExecutor(2) as pool:
+            jobs = [pool.submit(execute, root, plan) for _ in range(2)]
+            self.assertEqual(sum(isinstance(job.exception(), KeyboardInterrupt) for job in jobs), 1)
+        reports = [load_report(path) for path in root.glob('results/run-*/report.json')]
+        self.assertEqual(sorted([r['state'] for r in d['cases']] for d in reports),
+                         [['completed', 'completed'], ['interrupted', 'pending']])
+        self.assertEqual(archive.read_text(), 'leave intact')
+
+    def test_reassessment_preserves_source_and_missing_evidence(self):
+        from benchmark.common import dump, fingerprint
+        from benchmark.reevaluation import reevaluate
+        root = self.path.parent
+        (root / 'scenarios').symlink_to(ROOT / 'scenarios')
+        (root / 'schemas').symlink_to(ROOT / 'schemas')
+        source = root / 'results/run-original'
+        plan = expand(ROOT, {}, PROFILE, filters={'ids': ['001']})
+        doc = new_report(source.name, plan)
+        for row in doc['cases']:
+            row['limits'] = {}
+            finish(row, {'status': 'FUNCTIONAL_FAILURE', 'resolution': {'duration': 2.5}})
+        save(source, doc)
+        _, data, op = plan.cases[0]
+        evidence = source / 'artifacts/case-00001'
+        (evidence / 'repository').mkdir(parents=True)
+        dump(evidence / 'metadata.json', {'id': evidence.name, 'operation': op, 'campaign': source.name,
+             'scenario': data, 'initial': {}, 'profile': PROFILE, 'scenario_fingerprint': 'original',
+             'resolution': {'exit_code': 0}})
+        dump(evidence / 'resolution.json', {'exit_code': 0, 'duration': 2.5})
+        original = fingerprint(source)
+        evaluation = {'environment': {}, 'evaluation_fingerprint': 'new',
+                      'checks': [{'id': 'test', 'category': 'functional', 'status': 'PASS'}]}
+        with patch('benchmark.evaluation.evaluate_copy', return_value=evaluation) as evaluate, \
+             patch('benchmark.execution.run') as resolve:
+            result = load_report(reevaluate(root, source) / 'report.json')
+            resolve.assert_not_called()
+            self.assertIsNone(evaluate.call_args.args[-1])
+        self.assertEqual(fingerprint(source), original)
+        self.assertIn('Previous', (source.parent / result['id'] / 'report.html').read_text())
+        self.assertEqual(result['source'], source.name)
+        first, missing = result['cases']
+        self.assertEqual((first['previous_status'], first['status']), ('FUNCTIONAL_FAILURE', 'SUCCESS'))
+        self.assertEqual(first['metrics']['wall_seconds']['value'], 2.5)
+        self.assertEqual(first['evaluation_fingerprint'], 'new')
+        self.assertEqual(missing['state'], 'unavailable')
+        self.assertNotIn('status', missing)

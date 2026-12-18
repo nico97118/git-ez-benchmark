@@ -4,7 +4,21 @@ from pathlib import Path
 from .common import fingerprint
 from .contracts import evaluation_revision, initial_identity
 from . import contracts
-from .storage import limits, register
+
+
+def limits(data, profile, timeout=None):
+    settings = profile.get('settings', {})
+    names = {key.lower(): key for key in settings}
+    if len(names) != len(settings):
+        raise ValueError('Duplicate case-insensitive git-ez setting')
+    keys = ['agentMaxTurns', 'agentMaxToolCalls']
+    if profile.get('check'):
+        keys.append('validationAttempts')
+    return {'resolution_timeout': timeout or profile.get('timeout') or data.get('timeouts', {}).get('resolution', 300),
+            'evaluation_timeout': data.get('timeouts', {}).get('evaluation', 60),
+            'resources': {k: data.get('environment', {}).get(k, v) for k, v in {'cpus': 2, 'memory': '1g', 'pids': 256}.items()},
+            'agent': {key: settings.get(names.get(key.lower())) for key in keys},
+            'check': profile.get('check', [])}
 
 
 def preflight(root, profile, selected, timeout=None):
@@ -45,12 +59,8 @@ def preflight(root, profile, selected, timeout=None):
     if response['exit_code'] or response['timeout'] or response.get('cleanup_error'):
         raise ValueError('Selected executable --version failed')
     binary['version'] = (response['stdout'].strip() or response['stderr'].strip())
-    # Only complete selections can contribute to the existing group report.
-    counts = {data['id']: len(data['operations']) for _, data, _ in selected}
-    full = (len(counts) == len(list((Path(root) / 'scenarios').glob('*/scenario.yaml')))
-            and len(selected) == sum(counts.values()))
-    corpus = {'schema_version': 2, 'execution_contract': contracts.EXECUTION_VERSION,
-              'scope': 'full' if full else 'individual', 'evaluation_revision': evaluation_revision(root),
-              'evaluation_contract': fingerprint(Path(root) / 'schemas/evaluation.schema.json'), 'cases': cases}
-    group = register(root, corpus, binary)
-    return {'group': group, 'corpus': corpus, 'binaries': {profile['name']: binary}}
+    return {'binary': {k: binary[k] for k in ('version', 'sha256')},
+            'execution_contract': contracts.EXECUTION_VERSION,
+            'evaluation_revision': evaluation_revision(root),
+            'evaluation_contract': fingerprint(Path(root) / 'schemas/evaluation.schema.json'),
+            'cases': cases}

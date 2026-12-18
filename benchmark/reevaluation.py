@@ -1,10 +1,10 @@
 """Evaluate saved resolutions without contacting the resolver or editing the source."""
-from .common import identifier, now, read
+from .common import now, read
 from .contracts import evaluation_revision
 from .evaluation import evaluate
 from .report import finish, load_report, save
 from .scenarios import scenario
-from .storage import linked_run, safe_path
+from .storage import allocate, safe_path
 from .views import render
 
 
@@ -12,26 +12,27 @@ def reevaluate(root, source):
     document = load_report(safe_path(root, source / 'report.json'))
     if document['kind'] != 'run' or document['id'] != source.name:
         raise ValueError('Select the original launch with retained repositories')
-    output = safe_path(root, identifier('evaluation'))
-    output.mkdir()
+    output = allocate(root, 'evaluation')
     document.update(id=output.name, kind='reevaluation', source=source.name, created=now(),
                     evaluation_revision=evaluation_revision(root))
-    entries = read(source / 'campaign.json')['runs']
-    for index, row in enumerate(document['cases']):
+    for row in document['cases']:
         if row['state'] != 'completed':
             continue
         row['previous_status'] = row.pop('status')
-        for field in ('observed', 'checks', 'integrated', 'reason'):
+        for field in ('observed', 'checks', 'integrated', 'functional', 'reason'):
             row.pop(field, None)
-        row['metrics'].pop('evaluation_seconds', None)
+        usage = row['metrics']
+        usage.pop('evaluation_seconds', None)
         row['state'] = 'unavailable'
-        evidence = linked_run(root, source, entries[index])
-        if not safe_path(root, evidence / 'repository').is_dir():
+        evidence = safe_path(root, source / 'artifacts' / row['id'])
+        required = ('metadata.json', 'resolution.json')
+        if (not safe_path(root, evidence / 'repository').is_dir()
+                or not all(safe_path(root, evidence / name).is_file() for name in required)):
             row['reason'] = 'repository_unavailable'
             continue
         directory, data = scenario(root, row['scenario'])
         metadata = read(safe_path(root, evidence / 'metadata.json'))
-        if (metadata['scenario']['id'] != row['scenario'] or metadata['operation']['id'] != row['operation']
+        if (metadata['id'] != row['id'] or metadata['scenario']['id'] != row['scenario'] or metadata['operation']['id'] != row['operation']
                 or metadata['campaign'] != source.name):
             raise ValueError('Evidence does not match the selected execution')
         # The operation and its expected behavior belong to the original experiment.
@@ -39,8 +40,10 @@ def reevaluate(root, source):
         result = evaluate(root, evidence, directory, data, destination=output / 'artifacts' / row['id'])
         row['evaluation_fingerprint'] = result['evaluation_fingerprint']
         row['evaluation_image'] = result['environment']
+        row['limits']['evaluation_timeout'] = data.get('timeouts', {}).get('evaluation', 60)
         finish(row, metadata | {'evaluation': result, 'status': result['status'],
                                 'semantic_outcome': result['semantic_outcome']})
+        row['metrics'].update(usage)
     save(output, document)
     render(output / 'report.json')
     return output

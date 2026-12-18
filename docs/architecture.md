@@ -8,7 +8,7 @@ locale, timestamps and configuration, and implements guarded manual reset.
 `qualification.py` exercises deterministic references and negative controls.
 `audit.py` consumes only the pinned public audit summary with safe attribution
 and retention. `metrics.py` preserves availability and complete-only populations.
-`campaign.py` expands a sequential matrix; `reporting.py` accounts for all outcomes.
+`campaign.py` expands a sequential matrix; `report.py` accounts for all outcomes.
 The CLI assembles these modules without a provider client or plugin framework.
 
 Resolution lifecycle:
@@ -91,18 +91,12 @@ image by digest for strict future comparisons; rebuilding may differ or fail
 when pinned apt versions disappear. Additional toolchains require an explicit
 scenario image. Both resolution/evaluation image identities are recorded.
 
-Reference preparation lives in `benchmark/preparation.py`; result allocation and
-safe lookup live in `benchmark/storage.py`. Every launch pins the selected
-scenario-operation pairs before invoking a model. Partial selections use the
-`individual` reference scope. They cannot
-contribute to global comparison KPIs, even if that reference has only one case.
-Selecting an individual scenario validates its own definition without requiring
-unrelated scenarios or toolchains to be usable.
+The selector in `scenarios.py` supplies ordered operations to `campaign.py`.
+Each launch reserves its own directory before `preparation.py` pins the selected
+references. Every repetition receives a fresh repository. No shared result index
+or group registration participates in execution.
 
-`contracts.py` versions execution and evaluation behavior; complete source hashes
-remain diagnostic provenance. `outcomes.py` is the single classification policy
-for process facts and mandatory evaluation checks. `compatibility.py` owns group
-integrity, matrix eligibility and comparison conditions for both report paths.
-`comparison.py` builds the public comparison data; `html_report.py` renders its
-sections with inline styling from `report_style.py`. Neither report path invokes
-Docker, an evaluator or a provider.
+`outcomes.py` owns verdicts. `report.py` projects the observed facts onto the
+public schema. `views.py` renders that snapshot without opening private evidence.
+`reevaluation.py` reads retained evidence and invokes the isolated evaluator
+with current tests, writing a new report linked to the original.

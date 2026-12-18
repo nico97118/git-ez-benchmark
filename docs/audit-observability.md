@@ -63,10 +63,8 @@ observations.
 `resolution.audit` contains observation state, outer/public versions, schema
 provenance, import diagnostics, relative evidence paths and an allowlisted
 `summary`. The normalized `summary` retains the public structure; there is no
-second detailed event store. Optional result extensions preserve benchmark result
-schema version 1 and historical records remain readable without migration.
-Aggregates report the contract shared by valid observations, or null when
-there is no single observed contract.
+second detailed event store. The portable report retains the audit state and structured measurements.
+The raw summary remains in the local case directory.
 
 Counters are complete only for their documented observation boundary. Token
 fields retain `{status, value, calls}` independently:
@@ -116,11 +114,6 @@ All source paths below are relative to `execution_summary`.
 | Benchmark wall seconds | External process `duration` | Docker invocation and process boundary | Available independently of audit |
 | Evaluation seconds | Hidden evaluation process `duration` | Independent offline test process; Git inspection/setup excluded | Separate observed distribution |
 
-The legacy `resolution.metrics` slots remain readable: conflict encounters and
-complete input/output totals are populated when established. Ambiguous legacy
-`llm_requests` and `retries` stay null rather than changing meanings. Reports use
-the richer per-field coverage under `summary.observability.metrics`.
-
 ## Outcomes and conflicting evidence
 
 External timeout and Docker/cleanup failure retain precedence. For a failed
@@ -144,63 +137,20 @@ completion and independently checked Git state. External observations win for
 benchmark classification; inconsistent attribution is conservatively unknown.
 Hard termination does not fabricate a final application outcome.
 
-## Aggregates and comparisons
+## Coverage and inspection
 
-Human-readable and JSON reports retain all planned/completed/missing outcomes,
-end-to-end and evaluable-functional denominators, and verified Git integration
-completion. Structured failure counts distinguish native Git, provider and other
-origins even when they share a primary result category.
-
-Every metric exposes complete/partial/unavailable/not-applicable counts over the
-full **planned** population. Statistics include n, mean, median, range and
-population standard deviation. Token distributions and sums use complete records
-only. Partial subtotals are separate. Successful and failed complete populations
-are both included and split by final benchmark SUCCESS vs other status, so failed
-executions' consumed resources do not disappear.
-
-Per-execution ratios are computed only from complete numerator/denominator
-observations: attempts/observed-conflict, model-invocations/observed-conflict and
-model-invocations/attempt. Zero denominators are not applicable. Ratio statistics
-are distributions of per-execution ratios, not a weighted pooled rate. Per-run
-attempt/model-call counts already provide the per-execution efficiency population.
-
-Comparisons keep existing scenario, initial state/config/version, evaluation,
-engine, operation, environment and relevant profile compatibility checks. Metric
-pairs additionally require matching supported public semantics/provenance and
-complete values on both sides. Pairing uses the same repetition within each
-scenario-operation, with one profile per campaign side; missing repetitions never
-shift later matches. Multiple profiles per side remain supported for grouped
-campaign reports, but paired efficiency is withheld as ambiguous. Audit coverage
-and schema differences are reported separately from quality compatibility and do
-not become evidence of model quality. Native-only executions can still pair for
-external timing/quality without internal usage. Small samples imply no automatic
-winner or significance claim.
-
-## Inspection and historical reimport
+Each case exposes its measurements in `metrics`. The report summarizes attempts,
+model calls, input and output tokens, wall time and evaluation time under
+`summary.usage`. Coverage distinguishes unknown and partial measurements.
+Complete samples have their own sum and distribution. The partial subtotal
+is separate. Missing audit evidence does not establish zero usage.
 
 ```sh
 ./bench report RUN_ID --json
-./bench report CAMPAIGN_ID --group-by model
-# Inspect confidential evidence locally; do not publish it wholesale:
-cat results/RUN_ID/journals/ez/audits/EXECUTION_ID/report.json
-# Offline import only, no process/model/evaluation execution:
-./bench import-audit RUN_ID
-# Independent functional re-evaluation, still no model calls:
+./bench import-audit RUN_ID case-00001
 ./bench evaluate RUN_ID
 ```
 
-Use `bench report` to read existing benchmark records from older campaigns.
-The importer marks raw v1 reports as `unsupported`. An unsupported import
-is recorded but does not replace the previously selected observation.
-
-Reimport creates `audit-imports/audit-*/audit.json` and normally updates a latest pointer,
-leaving original evidence, resolution metadata and every previous evaluation
-record untouched. Reports derive a current classification and retain
-`original_status` rather than editing past evaluation outcomes. Original recorded
-attribution is reused when available. Historical evidence without a snapshot must
-have exactly one candidate; multiple retained runs remain ambiguous. Missing
-reports remain unavailable. Report discovery uses `ez/audits`. Reading summaries requires only the
-retained report and the vendored schema.
-
-See [first real campaign procedure](first-audit-campaign.md) and the
-[implementation report](audit-integration-report.md) for qualification and examples.
+Reimport appends an observation to the selected case's `audit-imports/`.
+It preserves prior evidence and reports. Multiple candidates without unique
+attribution remain ambiguous. See the [smoke campaign](first-audit-campaign.md).

@@ -4,7 +4,7 @@ import shutil
 import tempfile
 from pathlib import Path
 import jsonschema
-from .common import dump, fingerprint, identifier, inside, now, read, redact
+from .common import dump, fingerprint, inside, now, read, redact
 from .execution import DEFAULT_IMAGE, Docker, inspect_repository
 from .contracts import evaluation_revision
 from .outcomes import classify, evaluation_status, recorded_execution, semantic_outcome
@@ -106,8 +106,9 @@ def evaluate(root, output, directory, data, *, reference=None, destination=None)
     """Append a current evaluation; only the initial runner supplies a pinned reference."""
     output = Path(output)
     metadata = read(output / 'metadata.json')
-    record = destination or (output / 'evaluations' / identifier('evaluation'))
-    record.mkdir(parents=True)
+    record = destination or output
+    if destination:
+        record.mkdir(parents=True)
     # symlinks=True: never follow model-created links while copying on the host.
     with tempfile.TemporaryDirectory(prefix='ez-evaluation-') as temporary:
         repo = Path(temporary) / 'repository'
@@ -123,7 +124,6 @@ def evaluate(root, output, directory, data, *, reference=None, destination=None)
     result['evaluation_status'] = evaluation_status(result)
     result['status'] = classify(resolution, result, recorded_execution(metadata))
     result['semantic_outcome'] = semantic_outcome(resolution, result, result['status'])
-    result['id'] = record.name
     result['scenario_fingerprint'] = fingerprint(directory)
     result['original_scenario_fingerprint'] = metadata['scenario_fingerprint']
     dump(record / 'evaluation.json', redact(result))

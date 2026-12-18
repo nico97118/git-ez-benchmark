@@ -85,7 +85,7 @@ does not add observations to past campaigns or make different corpora directly
 comparable.
 
 See [scenario authoring](scenarios.md) for the hidden evaluation contract and
-[results and comparisons](results.md) for compatibility rules. Real historical
+[reading reports side by side](comparisons.md) for comparison criteria. Real historical
 cases can later be curated as immutable Git bundles, subject to licensing and
 reference/test isolation review.
 
