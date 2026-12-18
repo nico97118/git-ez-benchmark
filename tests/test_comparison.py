@@ -125,3 +125,22 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(list(divergences([left, observations([row])])), ['result', 'behavior'])
         self.assertEqual(list(divergences([left, observations([row, b])])),
                          ['result', 'behavior', 'diagnostic'])
+
+    def test_json_from_paths_and_local_ids(self):
+        import json
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+        from benchmark.cli import main
+        paths = self.write()
+        (self.root / 'results').mkdir()
+        paths[0].parent.rename(self.root / 'results/run-a')
+        args = ['--root', str(self.root), 'compare', '--json', 'run-a']
+        output, error = StringIO(), StringIO()
+        with redirect_stdout(output), redirect_stderr(error):
+            self.assertEqual(main(args + [str(paths[1])]), 0)
+            self.assertEqual(error.getvalue(), '')
+            self.assertEqual(main(args + ['run-a']), 2)
+        self.assertIn('Duplicate launch', error.getvalue())
+        self.assertNotIn('private note', output.getvalue())
+        self.assertEqual(len(json.loads(output.getvalue())['operations']), 2)
+        self.assertFalse(list(self.root.rglob('*.html')))

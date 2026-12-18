@@ -1,5 +1,9 @@
 #!/bin/sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ "${1-}" = compare ]; then
+    # Resolve input and output paths against the caller's working directory.
+    PYTHONPATH="$ROOT" exec "$ROOT/.venv/bin/python" -P -m benchmark.cli --root "$ROOT" "$@"
+fi
 cd "$ROOT"
 exec "$ROOT/.venv/bin/python" -m benchmark.cli --root "$ROOT" "$@"
