@@ -3,7 +3,7 @@
 The corpus mixes small baseline exercises with production-inspired synthetic
 maintenance histories. All fixtures remain self-contained: no download, model,
 API credentials, or package installation is needed during qualification.
-Scenarios 011–017 use a separately built toolchain image.
+Scenarios 011–017 and 021 use a separately built toolchain image.
 Use the Go implementation of git-ez for actual model runs.
 
 | ID | Language | Level | Operations | Main challenge |
@@ -27,12 +27,30 @@ Use the Go implementation of git-ez for actual model runs.
 | 017 | C# | 3 | merge, rebase | UTC calendar migration and holiday exclusions |
 | 018 | Python | 2 | merge | Incompatible backorder policies requiring arbitration |
 | 019 | Python | 2 | merge | Missing refund threshold requiring arbitration |
+| 020 | Python | 3 | merge, rebase | Queue timeouts and structured job failure reporting |
+| 021 | JavaScript | 3 | merge, rebase | Custom query separators and percent decoding |
 
-There are nineteen scenarios and thirty-five scenario-operation cases, covering
-eleven language/template classifications. Difficulty is
-classification, not a scoring weight. No level 5 is claimed: these projects are
-synthetic, not extracted from real software history. Production-inspired does
-not mean representative of large repositories or proof of model robustness.
+The 21 scenarios cover 39 operations across eleven language/template classifications.
+Difficulty describes the task and does not weight the score.
+
+## Reductions of historical conflicts
+
+Use `./bench list --tag history-derived` to find these cases. Preview just
+these four operations with `./bench run --tag history-derived --profile local-qwen --dry-run`.
+
+The [Merge-Bench archive](https://github.com/benedikt-schesch/Merge-Bench/releases/tag/main)
+provided conflict examples (merges.tar.gz SHA-256
+`4f0b63409776c7d987b808dd85959c40a09160c6f155381b66a9ed8356ea6ff8`).
+The scenario guides link to the corresponding upstream changes.
+We wrote small standalone repositories and behavioral tests from those
+changes. No upstream source files, answer snippets or dependencies are
+bundled. These remain synthetic level 3 exercises. Level 5 is reserved for
+pinned historical integrations with their architectural context.
+
+- [020](../scenarios/020-python-worker-reservation/README.md) checks queue order,
+  nonblocking polling and exception identity without a Redis server.
+- [021](../scenarios/021-javascript-query-separators/README.md) distinguishes
+  literal separators from encoded data and catches double decoding.
 
 ## What the additional cases exercise
 
@@ -77,7 +95,7 @@ are never modified by these compilation artifacts.
 ```
 
 The example campaign automatically discovers these scenarios. With one profile
-and two repetitions its matrix has **70 executions**. Review
+and two repetitions its matrix has **78 executions**. Review
 the dry-run before explicitly starting a paid campaign. Two profiles require two
 independent launches, each below the default limit of 100. Existing campaigns and
 results retain their recorded matrix and scenario fingerprints; adding fixtures

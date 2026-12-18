@@ -4,7 +4,7 @@ A functional benchmark for the [Go implementation of git-ez](https://github.com/
 It measures whether native Git merges and rebases preserve the behavior intended
 by both branches, using independent tests rather than LLM grading or a source-code match.
 
-The corpus contains **19 self-contained synthetic scenarios, 35 merge/rebase cases,
+The corpus contains **21 self-contained synthetic scenarios, 39 merge/rebase cases,
 and 11 language/template classifications**. It covers clean integrations, overlapping
 edits, renames, API migrations, successive rebase conflicts and decisions requiring human arbitration. This is a small
 experimental test bench for git-ez, not a general model leaderboard.
@@ -92,7 +92,7 @@ cp profiles.example.yaml profiles.local.yaml
 Use one `--profile` per launch. See [selection filters](docs/scenarios.md#selecting-operations)
 and [campaign migration](docs/results.md) for YAML examples.
 
-The example campaign plans **70 executions per profile** (35 cases × 2 repetitions).
+The example campaign plans **78 executions per profile** (39 cases × 2 repetitions).
 The dry run requires no executable or model connection. Each launch writes
 `results/<id>/report.json` and an offline `report.html`. Open the HTML directly or
 regenerate it with `./bench report path/to/report.json`. Keep `artifacts/` private.

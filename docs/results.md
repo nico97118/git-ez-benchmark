@@ -11,7 +11,7 @@ file itself is unchanged. See [selection criteria](scenarios.md#selecting-operat
 Without a campaign, a positional scenario selects exactly one operation ID (default `merge`).
 With filters or a campaign, `--operation` selects by Git type.
 Use `--id` to select all supported operations for one or more scenarios.
-A run requires a scenario, filter or campaign. The example plans 70 executions.
+A run requires a scenario, filter or campaign. The example plans 78 executions.
 The exit code is 0 for a valid preview or an entirely successful campaign,
 1 for a campaign with unsuccessful runs, and 2 for invalid input or failed
 preflight. A failed preflight leaves the selection and a preparation error in the report.
