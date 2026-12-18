@@ -1,8 +1,9 @@
 """Publish the self-contained comparison without overwriting an input."""
-import json
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+
+from .views import offline_page
 
 
 def render(result, paths, output, force):
@@ -11,15 +12,11 @@ def render(result, paths, output, force):
             raise ValueError('Cannot overwrite a source report')
         if not force:
             raise ValueError(f'{output} exists. Choose another path or use --force')
-    assets = Path(__file__).with_name('templates')
-    template = (assets / 'comparison.html').read_text(encoding='utf-8')
-    template = template.replace('REPORT_STYLE', (assets / 'comparison.css').read_text(encoding='utf-8'))
-    template = template.replace('REPORT_SCRIPT', (assets / 'comparison.js').read_text(encoding='utf-8'))
-    payload = json.dumps(result, allow_nan=False, separators=(',', ':')).replace('<', r'\u003c')
+    page = offline_page('comparison', result)
     with NamedTemporaryFile('w', dir=output.parent, delete=False, encoding='utf-8') as temp:
         path = Path(temp.name)
         try:
-            temp.write(template.replace('REPORT_DATA', payload))
+            temp.write(page)
             temp.close()
             if force:
                 path.replace(output)

@@ -63,6 +63,17 @@ benchmark. An HTML rendering failure leaves the JSON usable.
 ./bench import-audit RUN_ID case-00001
 ```
 
+The offline HTML uses the same layout as [comparisons](comparisons.md).
+Scope filters recalculate results. Investigation filters show matching operations
+without changing scores. Expand an operation and then a repetition to see Git
+state, mandatory checks, audit measurements and the previous verdict when
+available. Enable JavaScript for the interactive views. No server is needed.
+
+For a single launch, the overall and per-operation success rates include every
+planned repetition. Verdict shares use completed repetitions only. Average usage
+gives equal weight to successful operations with complete measurements for each
+metric. The consumption table also includes failed repetitions.
+
 A case includes its scenario, operation, repetition, expected and observed behavior,
 verdict, Git integration state, mandatory check failures and available metrics.
 The execution-specific directory retains private inputs, raw diagnostics and the

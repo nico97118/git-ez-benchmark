@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>REPORT_TITLE · git-ez</title>
+<style>REPORT_STYLE</style>
+<header><strong>GIT-EZ / BENCHMARK</strong><h1>REPORT_TITLE</h1>
+<p id="overview"></p></header>
+<details><summary>REPORT_CONFIG</summary><div id="configs"></div></details>
+<details id="exclusions" hidden><summary>Excluded operations</summary><div id="excluded"></div></details>
+<h2>Scope</h2>
+<div class="controls" id="scope"><button id="reset">Reset all</button></div>
+<p id="count"></p>
+<h2>Results</h2>
+<p>REPORT_RULE</p>
+<div id="results"></div>
+<details><summary>Consumption and efficiency</summary>
+<p>Totals include failures. Partial measurements are separate. Mean, median and P95 describe operation means on successful repetitions.</p>
+<div id="usage"></div></details>
+<h2>Investigate operations</h2>
+<p>Select an operation name to inspect its repetitions. These filters only affect the matrix. A single repetition cannot establish stability.</p>
+<div id="investigate" class="controls"></div>
+<p id="matches"></p><div id="matrix"></div>
+<noscript>Enable JavaScript to explore this offline report.</noscript>
+<script type="application/json" id="data">REPORT_DATA</script>
+<script type="text/javascript">REPORT_SCRIPT</script>
+</html>
