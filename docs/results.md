@@ -69,7 +69,7 @@ The original resolution evidence remains identifiable. Reports calculate status
 using the latest evaluation, while metadata retains the resolution-phase state.
 
 ```sh
-./bench evaluate RUN_ID
+./bench evaluate CAMPAIGN_ID
 ./bench report RUN_ID
 ./bench report CAMPAIGN_ID --json
 ./bench report CAMPAIGN_ID --group-by operation
@@ -122,8 +122,7 @@ the mandatory checks. The final `status` combines both. A successful evaluation
 cannot erase a recorded infrastructure failure, including a failure detected
 while preserving the repository.
 
-`bench evaluate` appends an evaluation using the current tests and evaluator,
-without reusing the original preflight constraint or changing resolution metadata.
-The initial automatic evaluation remains pinned to its preflight. Comparisons
-select an evaluation matching the original scenario, tests and evaluator revision;
-a newer evaluation does not silently change a historical comparison.
+`bench evaluate CAMPAIGN_ID` runs the current tests on disposable copies of retained
+repositories and creates a separate report. It preserves the original verdicts and
+model usage. Missing repositories are marked unavailable. Audit reimports are
+explicit local observations and never replace the original report.

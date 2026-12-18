@@ -340,7 +340,4 @@ def reimport(output):
         result = observation('collection_error', 'Cannot safely import retained evidence')
     result['historical'] = True
     dump(destination / 'audit.json', result)
-    # A reader that cannot interpret the source cannot supersede its previous import.
-    if result['state'] != 'unsupported':
-        dump(output / 'latest-audit.json', {'id': destination.name})
     return result

@@ -133,13 +133,12 @@ def main(argv=None):
             print(terminal(document))
             return int(document['summary']['success'] != len(plan.matrix))
         elif args.command == 'evaluate':
-            from .evaluation import evaluate
-            output = locate(root, args.result)
-            metadata = read(output / 'metadata.json')
-            directory, data = scenario(root, metadata['scenario']['id'])
-            document = evaluate(root, output, directory, data)
-            print(json.dumps(document, indent=2))
-            return int(document['status'] != 'SUCCESS')
+            from .reevaluation import reevaluate
+            from .views import terminal
+            output = reevaluate(root, locate(root, args.result))
+            document = read(output / 'report.json')
+            print(terminal(document))
+            return int(document['summary']['success'] != document['summary']['planned'])
         elif args.command == 'import-audit':
             from .audit import reimport
             print(json.dumps(reimport(locate(root, args.result)), indent=2))

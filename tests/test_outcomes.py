@@ -62,7 +62,7 @@ class PersistedOutcomeTests(StorageFixture,unittest.TestCase):
         self.assertEqual(result['status'], 'SUCCESS')
         self.assertEqual((run / 'metadata.json').read_bytes(), original)
         self.assertEqual((run / 'evaluations/evaluation-1/evaluation.json').read_bytes(), old_evaluation)
-        self.assertNotEqual(read(run / 'latest-evaluation.json')['id'], 'evaluation-1')
+        self.assertEqual(read(run / 'latest-evaluation.json')['id'], 'evaluation-1')
         # The original comparison keeps its original evaluator revision.
         self.assertEqual(report(self.root, run)['run']['evaluation']['evaluator_fingerprint'],
                          context['corpus']['evaluation_revision'])
