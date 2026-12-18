@@ -115,6 +115,15 @@ class InfrastructureTests(unittest.TestCase):
             self.assertNotIn('reference', git(repo, 'show-ref'))
             # Includes unreachable objects, not merely reachable history.
             objects = git(repo, 'cat-file', '--batch-all-objects', '--batch-check=%(objectname) %(objecttype)')
+            self.assertEqual(git(repo, 'fsck', '--no-reflogs', '--unreachable'), '')
+            # Compare object IDs directly, including binaries, without reading thousands
+            # of historical blobs through individual git processes.
+            ids = {line.split()[0] for line in objects.splitlines()}
+            for asset in (directory / 'evaluation').rglob('*'):
+                if asset.is_file():
+                    self.assertNotIn(git(repo, 'hash-object', '--no-filters', asset), ids, asset)
+            if data['repository']['type'] == 'bundle':
+                continue
             blobs = [git(repo, 'cat-file', '-p', line.split()[0]) for line in objects.splitlines() if line.endswith(' blob')]
             for blob in blobs:
                 self.assertNotIn('Preserve upstream behavior', blob)
@@ -149,7 +158,24 @@ class InfrastructureTests(unittest.TestCase):
                         contents = json.loads(ast.literal_eval(embedded))
                         if 'app.py' in contents:
                             self.assertNotIn(contents['app.py'].strip(), blobs)
-            self.assertEqual(git(repo, 'fsck', '--no-reflogs', '--unreachable'), '')
+
+    def test_historical_merges_reproduce_upstream_trees_without_shipping_the_answer(self):
+        from benchmark.qualification import integrate
+        for sid, merge, tree in [
+            ('022', '990789286d698c8e23a5c199dc97be4be8c9108d', 'b85aee20751d8c49c131c3d11a1ab789d08249f7'),
+            ('023', 'a734e4c87fd077191dbb1a81a41d3b0346ed48f6', 'a6c7935982241de93d7bb3f2db3ef8f9ba6db7d8'),
+        ]:
+            with self.subTest(scenario=sid):
+                directory, data = scenario(ROOT, sid)
+                op = data['operations'][0]
+                _, repo, initial = prepare(self.root, directory, data, op)
+                objects = set(git(repo, 'cat-file', '--batch-all-objects', '--batch-check=%(objectname)').splitlines())
+                self.assertTrue(objects.isdisjoint({merge, tree}))
+                self.assertEqual(git(repo, 'remote'), '')
+                self.assertEqual(len(initial['refs']), 2)
+                reference = directory / data['evaluation']['reference']
+                self.assertEqual(integrate(repo, op, 'reference', reference), (True, 1))
+                self.assertEqual(git(repo, 'rev-parse', 'HEAD^{tree}'), tree)
 
     def test_bundle_import(self):
         workspace, repo, initial = self.prepared()

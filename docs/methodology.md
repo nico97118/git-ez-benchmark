@@ -89,6 +89,6 @@ selection, model settings and visible checks, and keep the raw artifacts private
 Use the [comparison checklist](comparisons.md) to identify differences between
 launches. A re-evaluation keeps its own test revision and references its source.
 
-The current corpus is synthetic and small. Repetitions do not turn it into a
+The corpus is small and mostly synthetic. Two historical merges share upstream ancestry. Repetitions do not turn it into a
 representative sample of real repositories, and temperature zero does not ensure
 identical model output. Report measured behavior within those bounds.

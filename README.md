@@ -4,7 +4,7 @@ A functional benchmark for the [Go implementation of git-ez](https://github.com/
 It measures whether native Git merges and rebases preserve the behavior intended
 by both branches, using independent tests rather than LLM grading or a source-code match.
 
-The corpus contains **21 self-contained synthetic scenarios, 39 merge/rebase cases,
+The corpus contains **23 self-contained scenarios, 41 merge/rebase cases,
 and 11 language/template classifications**. It covers clean integrations, overlapping
 edits, renames, API migrations, successive rebase conflicts and decisions requiring human arbitration. This is a small
 experimental test bench for git-ez, not a general model leaderboard.
@@ -92,7 +92,8 @@ cp profiles.example.yaml profiles.local.yaml
 Use one `--profile` per launch. See [selection filters](docs/scenarios.md#selecting-operations)
 and [campaign migration](docs/results.md) for YAML examples.
 
-The example campaign plans **78 executions per profile** (39 cases × 2 repetitions).
+Use `./bench list --difficulty 5` for the two historical merges.
+The example campaign selects levels 1–4 and plans **78 executions per profile** (39 cases × 2 repetitions).
 The dry run requires no executable or model connection. Each launch writes
 `results/<id>/report.json` and an offline `report.html`. Open the HTML directly or
 regenerate it with `./bench report path/to/report.json`. Keep `artifacts/` private.
@@ -113,8 +114,8 @@ can incur charges for cases that never started.
 
 ## Limits and license
 
-These are small synthetic projects, with few samples per language and no claim
-of statistical representativeness. Public fixtures may appear in training data.
+The 21 synthetic scenarios and two historical merges cover a small,
+nonrepresentative sample. Public fixtures may appear in training data.
 Model services and image rebuilds can change; record exact execution identities.
 Docker provides practical isolation, not protection against every hostile program.
 Setup and qualification scripts are trusted local code. Review third-party scenarios.
@@ -123,7 +124,8 @@ Audit token usage is reported with its coverage when available; missing values
 remain unavailable. Provider costs and exact HTTP request/retry counts are not
 measured. Inspect generated artifacts before sharing them.
 
-[GPL-3.0-only](LICENSE). Python dependencies and container toolchains retain their
+[GPL-3.0-only](LICENSE). Historical bundles and reference patches retain
+[the upstream MIT license](scenarios/022-derangements-release/LICENSE). Python dependencies and container toolchains retain their
 upstream licenses. This repository benchmarks git-ez as an external executable;
 it does not include the executable or a model client.
 
