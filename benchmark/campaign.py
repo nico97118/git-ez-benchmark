@@ -2,36 +2,28 @@
 from pathlib import Path
 from .common import dump, fingerprint, identifier, now, read, redact
 from .execution import run
-from .scenarios import discover, load
+from .scenarios import select
 
 
-def expand(root, definition, profiles, max_executions=None):
+def expand(root, definition, profiles, max_executions=None, *, filters=None):
     limit = max_executions if max_executions is not None else definition.get('execution', {}).get('max_executions', 100)
     if limit < 1:
         raise ValueError('Maximum executions must be positive; use --dry-run to preview')
-    selected = definition.get('scenarios', {})
-    scenarios = [(path, data) for path, data in discover(root)
-                 if (not selected.get('ids') or data['id'] in selected['ids'])
-                 and (not selected.get('difficulty') or data['difficulty'] in selected['difficulty'])
-                 and (not selected.get('language') or data['language'] == selected['language'])]
-    missing = set(selected.get('ids', [])) - {s['id'] for _, s in scenarios}
-    if missing:
-        raise ValueError('Unknown/filtered scenario IDs: ' + ', '.join(sorted(missing)))
+    criteria = dict(definition.get('scenarios', {}), operations=definition.get('operations'))
+    cases = select(root, criteria, filters or {})
+    repetitions = definition.get('repetitions', 1)
+    if len(cases) * repetitions * len(definition['profiles']) > limit:
+        raise ValueError(f'Campaign exceeds maximum of {limit} executions')
     matrix = []
-    for path, data in scenarios:
-        for op in data['operations']:
-            if definition.get('operations') and op['type'] not in definition['operations']:
-                continue
-            for name in definition['profiles']:
-                if name not in profiles:
-                    raise ValueError('Unknown profile: ' + name)
-                for repetition in range(1, definition.get('repetitions', 1) + 1):
-                    if len(matrix) >= limit:
-                        raise ValueError(f'Campaign exceeds maximum of {limit} executions')
-                    matrix.append({'scenario': data['id'], 'difficulty': data['difficulty'], 'operation': op['id'], 'operation_type': op['type'], 'profile': name, 'repetition': repetition,
-                                   'scenario_fingerprint': fingerprint(path), 'evaluation_fingerprint': fingerprint(path / 'evaluation')})
-    if not matrix:
-        raise ValueError('Campaign selects no executions')
+    for path, data, op in cases:
+        row = {'scenario': data['id'], 'difficulty': data['difficulty'], 'operation': op['id'],
+               'operation_type': op['type'], 'scenario_fingerprint': fingerprint(path),
+               'evaluation_fingerprint': fingerprint(path / 'evaluation')}
+        for name in definition['profiles']:
+            if name not in profiles:
+                raise ValueError('Unknown profile: ' + name)
+            for repetition in range(1, repetitions + 1):
+                matrix.append(dict(row, profile=name, repetition=repetition))
     return matrix
 
 

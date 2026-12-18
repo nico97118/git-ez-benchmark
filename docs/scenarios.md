@@ -27,6 +27,27 @@ Difficulty is descriptive and never a scoring weight:
 | 4 | Complex | Successive conflicts, multiple replayed commits, interacting refactors |
 | 5 | Real-world | Pinned historical integrations with architectural context |
 
+## Selecting operations
+
+`./bench list` shows one row per operation. Campaigns and listing share
+`--id` (full ID or unique numeric prefix), `--language`, `--difficulty`,
+`--tag`, `--behavior` and `--operation`. Repeat IDs, levels, tags or operations
+to allow any of those values. Different criteria must all match.
+Behavior follows the declared expectations: `clean`, `resolution` or `arbitration`.
+
+```yaml
+scenarios:
+  language: python
+  difficulty: [2, 3]
+  tags: [human-arbitration]
+  behavior: arbitration
+operations: [merge]
+```
+
+CLI filters narrow the YAML selection, even on the same field.
+An empty intersection or unknown ID fails before preparation.
+Use `./bench list --tag human-arbitration` to inspect the matching operations.
+
 ## Preparation contract
 
 A generated `setup.sh` is run by `sh` in an empty repository directory, with no
