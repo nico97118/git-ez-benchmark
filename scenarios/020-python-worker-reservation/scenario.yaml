@@ -1,0 +1,31 @@
+schema_version: 1
+id: 020-python-worker-reservation
+name: Queue reservation and structured failures
+description: Preserve per-queue reservation timeouts while passing the original exception and job context to the failure sink.
+difficulty: 3
+language: python
+tags: [synthetic, history-derived, merge-bench, queues, timeouts, pyres]
+repository:
+  type: generated
+  setup: setup.sh
+  network: false
+operations:
+- id: merge
+  type: merge
+  checkout: feature
+  target: main
+- id: rebase
+  type: rebase
+  checkout: feature
+  target: main
+expectations:
+  conflict_expected: true
+  clean_worktree: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  reference: evaluation/reference.sh
+  negative_controls:
+  - ours
+  - theirs
+  - id: blocking-zero
+    script: evaluation/blocking-zero.sh

@@ -66,8 +66,8 @@ errors and the repository before increasing the sample.
 
 ## Initial corpus, then matched model comparisons
 
-Use the same definition for both profiles. Each preview should show 35
-operations with two repetitions, for 70 executions per launch.
+Use the same definition for both profiles. Each preview should show 39
+operations with two repetitions, for 78 executions per launch.
 
 ```sh
 ./bench run --campaign campaigns/example.yaml --profile local-qwen --dry-run

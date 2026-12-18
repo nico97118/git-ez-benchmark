@@ -135,7 +135,9 @@ class InfrastructureTests(unittest.TestCase):
                                   '014-go-cursor-pagination': 'page.go',
                                   '015-java-route-boundary': 'Route.java',
                                   '016-php-namespaced-settings': 'settings.php',
-                                  '017-csharp-utc-holidays': 'Schedule.cs'}
+                                  '017-csharp-utc-holidays': 'Schedule.cs',
+                                  '020-python-worker-reservation': 'worker.py',
+                                  '021-javascript-query-separators': 'query.cjs'}
                 if data['id'] in combined_paths:
                     name = combined_paths[data['id']]
                     contents = re.findall(r"cat > " + re.escape(name) + r" <<'SOURCE'\n(.*?)^SOURCE$", reference, re.M | re.S)
