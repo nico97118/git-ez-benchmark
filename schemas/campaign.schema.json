@@ -17,7 +17,8 @@
           "items": {
             "type": "string",
             "minLength": 1
-          }
+          },
+          "minItems": 1
         },
         "difficulty": {
           "type": "array",
@@ -25,11 +26,27 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 5
-          }
+          },
+          "minItems": 1
         },
         "language": {
           "type": "string",
           "minLength": 1
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "behavior": {
+          "enum": [
+            "clean",
+            "resolution",
+            "arbitration"
+          ]
         }
       },
       "required": [],

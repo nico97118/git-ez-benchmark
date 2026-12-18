@@ -45,12 +45,49 @@ def discover(root, *, manifests=None):
     return result
 
 
-def scenario(root, name):
-    paths = [p for p in (Path(root) / 'scenarios').glob('*/scenario.yaml')
-             if p.parent.name == name or p.parent.name.split('-')[0] == name]
-    if len(paths) != 1:
+def resolve_id(manifests, name):
+    matches = [path for path in manifests
+               if path.parent.name == name or path.parent.name.split('-')[0] == name]
+    if len(matches) != 1:
         raise ValueError(f'Unknown or ambiguous scenario: {name}')
-    return discover(root, manifests=paths)[0]
+    return matches[0]
+
+
+def scenario(root, name):
+    manifests = (Path(root) / 'scenarios').glob('*/scenario.yaml')
+    return discover(root, manifests=[resolve_id(manifests, name)])[0]
+
+
+def behavior(data):
+    expected = data['expectations']
+    if expected.get('arbitration_required'):
+        return 'arbitration'
+    return 'resolution' if expected['conflict_expected'] else 'clean'
+
+
+def matches(data, filters):
+    return ((not filters.get('difficulty') or data['difficulty'] in filters['difficulty'])
+            and (not filters.get('language') or data['language'] == filters['language'])
+            and (not filters.get('behavior') or behavior(data) == filters['behavior'])
+            and (not filters.get('tags') or not set(filters['tags']).isdisjoint(data.get('tags', []))))
+
+
+def select(root, *criteria):
+    """Intersect independent filters before expanding repetitions."""
+    manifests = list((Path(root) / 'scenarios').glob('*/scenario.yaml'))
+    selected = set(manifests)
+    for filters in criteria:
+        if filters.get('ids'):
+            selected.intersection_update(resolve_id(manifests, name) for name in filters['ids'])
+    cases = []
+    for path, data in discover(root, manifests=selected):
+        if all(matches(data, filters) for filters in criteria):
+            for op in data['operations']:
+                if all(not f.get('operations') or op['type'] in f['operations'] for f in criteria):
+                    cases.append((path, data, op))
+    if not cases:
+        raise ValueError('Selection matches no operations')
+    return cases
 
 
 def operation(data, name):

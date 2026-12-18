@@ -7,7 +7,21 @@ import yaml
 from pathlib import Path
 from .common import inside, read
 from .storage import locate
-from .scenarios import discover, load, operation, profiles, scenario
+from .scenarios import discover, load, operation, profiles, scenario, select, behavior
+
+
+def selection_options(command):
+    command.add_argument('--id', dest='ids', action='append')
+    command.add_argument('--difficulty', type=int, choices=range(1, 6), action='append')
+    command.add_argument('--language')
+    command.add_argument('--tag', dest='tags', action='append')
+    command.add_argument('--behavior', choices=['clean', 'resolution', 'arbitration'])
+    command.add_argument('--operation', dest='operations', choices=['merge', 'rebase'], action='append')
+
+
+def filters(args):
+    return {key: getattr(args, key) for key in
+            ('ids', 'difficulty', 'language', 'tags', 'behavior', 'operations') if getattr(args, key)}
 
 
 def parser():
@@ -15,8 +29,7 @@ def parser():
     p.add_argument('--root', type=Path, default=Path(__file__).resolve().parent.parent)
     commands = p.add_subparsers(dest='command', required=True)
     listing = commands.add_parser('list')
-    listing.add_argument('--difficulty', type=int, choices=range(1, 6))
-    listing.add_argument('--language')
+    selection_options(listing)
     show = commands.add_parser('show')
     show.add_argument('scenario')
     for name in ['prepare', 'reset', 'run']:
@@ -30,6 +43,7 @@ def parser():
     qualify.add_argument('scenario', nargs='?')
     qualify.add_argument('--all', action='store_true')
     campaign = commands.add_parser('campaign')
+    selection_options(campaign)
     campaign.add_argument('definition', type=Path)
     campaign.add_argument('--profiles', type=Path)
     campaign.add_argument('--dry-run', action='store_true')
@@ -57,12 +71,9 @@ def main(argv=None):
     root = args.root.resolve()
     try:
         if args.command == 'list':
-            for _, data in discover(root):
-                if args.difficulty and args.difficulty != data['difficulty']:
-                    continue
-                if args.language and args.language != data['language']:
-                    continue
-                print(f"{data['id']}  level={data['difficulty']}  {data['language']}  {data['name']}")
+            for _, data, op in select(root, filters(args)):
+                print(f"{data['id']}  {op['id']}  level={data['difficulty']}  {data['language']}  "
+                      f"{behavior(data)}  {data['name']}")
         elif args.command == 'show':
             directory, data = scenario(root, args.scenario)
             print(json.dumps(data, indent=2))
@@ -97,7 +108,7 @@ def main(argv=None):
             from .campaign import execute, expand
             definition = load(root, args.definition, 'campaign')
             configured = profiles(root, args.profiles)
-            matrix = expand(root, definition, configured, args.max_executions)
+            matrix = expand(root, definition, configured, args.max_executions, filters=filters(args))
             print(f'Total planned executions: {len(matrix)}', flush=True)
             if args.dry_run:
                 print(json.dumps(matrix, indent=2))
