@@ -4,7 +4,7 @@ from pathlib import Path
 import unittest
 
 from audit_endpoint import endpoint, finish, read_file, success_steps, write_file
-from benchmark.audit import PROVENANCE
+from benchmark.audit import PROVENANCE, reimport
 from benchmark.campaign import execute, expand
 from benchmark.common import dump, identifier, read, sha256
 from benchmark.execution import run
@@ -34,10 +34,11 @@ class ActualBinaryQualification(unittest.TestCase):
                 'endpoint': f'http://host.docker.internal:{port}/{mode}/v1/chat/completions',
                 'timeout': 60, 'settings': {'allowInsecureHttp': True, 'agentMaxTurns': 12}}
 
-    def execute_case(self, sid, op, steps, expected, state, verify=None, check=None):
+    def execute_case(self, sid, op, steps, expected, state, verify=None, check=None, settings=None):
         with endpoint({'case': steps}) as (port, requests):
             directory, data = scenario(ROOT, sid)
             profile = self.profile(port, 'case')
+            profile['settings'].update(settings or {})
             if check is not None:
                 profile['check'] = check
             output = run(ROOT, directory, data, operation(data, op), profile)
@@ -58,9 +59,8 @@ class ActualBinaryQualification(unittest.TestCase):
             self.assertEqual(requests, [])
             self.assertEqual(record['resolution']['audit']['summary']['llm']['model_calls'], 0)
             self.assertEqual(record['resolution']['metrics']['input_tokens'], 0)
-            self.assertEqual(record['resolution']['audit']['summary']['validation']['passed'], 1)
-        check = ['python3', '-c', 'import sys; assert sys.argv[1:] == ["space $HOME ;"]', 'space $HOME ;']
-        self.execute_case('001', 'merge', [], 'SUCCESS', 'valid', verify, check=check)
+            self.assertEqual(record['resolution']['audit']['summary']['validation']['executions'], 0)
+        self.execute_case('001', 'merge', [], 'SUCCESS', 'valid', verify, check=['false'])
 
     def test_successful_assisted_resolution(self):
         def verify(record, requests):
@@ -69,7 +69,47 @@ class ActualBinaryQualification(unittest.TestCase):
             self.assertEqual(s['llm']['usage']['input_tokens'], {'status': 'complete', 'value': 30, 'calls': 3})
             self.assertEqual(s['resolution']['attempts'], 1)
             self.assertEqual(len(requests), 3)
-        self.execute_case('002', 'merge', success_steps(), 'SUCCESS', 'valid', verify)
+            self.assertEqual(s['validation']['passed'], 1)
+        check = ['python3', '-c', 'import sys; assert sys.argv[1:] == ["space $HOME ;"]', 'space $HOME ;']
+        self.execute_case('002', 'merge', success_steps(), 'SUCCESS', 'valid', verify, check=check)
+
+    def test_check_retry_repairs_the_previous_proposal(self):
+        # The second edit only applies to the first proposal, never to the conflict markers.
+        steps = [read_file(), write_file('def greeting(name)\n    return "Hi " + name.strip()\n'), finish(),
+                 read_file(), {'name': 'edit_file', 'args': {'filePath': 'app.py', 'edits': [
+                     {'oldString': 'def greeting(name)\n', 'newString': 'def greeting(name):\n'}]}}, finish()]
+        check = ['python3', '-c', 'compile(open("app.py").read(), "app.py", "exec")']
+        output = self.execute_case('002', 'merge', steps, 'SUCCESS', 'valid', check=check)
+        record = report(ROOT, output)['run']
+        self.assertEqual(record['evaluation_status'], 'PASS')
+        summary = record['resolution']['audit']['summary']
+        self.assertEqual(summary['resolution']['attempts'], 2)
+        self.assertEqual(summary['resolution']['automatic_retries'], 1)
+        self.assertEqual(summary['resolution']['validation_driven_revisions'], 1)
+        self.assertEqual(summary['validation']['executions'], 2)
+        self.assertEqual(summary['validation']['failed'], 1)
+        self.assertEqual(summary['validation']['passed'], 1)
+        self.assertEqual(reimport(output)['summary'], summary)
+
+    def test_hidden_failure_does_not_trigger_a_revision(self):
+        steps = [read_file(), write_file('def greeting(name):\n    return "Hi " + name\n'), finish()]
+        def verify(record, requests):
+            self.assertEqual(len(requests), 3)
+            self.assertEqual(record['resolution']['audit']['summary']['validation']['passed'], 1)
+        self.execute_case('002', 'merge', steps, 'FUNCTIONAL_FAILURE', 'valid', verify, check=['true'])
+
+    def test_exhausted_check_budget_leaves_conflict_unmerged(self):
+        def verify(record, requests):
+            resolution = record['resolution']
+            self.assertEqual(resolution['failure_origin'], 'validation')
+            summary = resolution['audit']['summary']
+            self.assertEqual(summary['resolution']['attempts'], 2)
+            self.assertEqual(summary['validation']['failed'], 2)
+            self.assertFalse(summary['outcome']['integration_completed'])
+            self.assertTrue(record['evaluation']['git_state']['unmerged'])
+        steps = [read_file(), write_file('def greeting(name):\n    return "Hi " + name\n'), finish()]
+        self.execute_case('002', 'merge', steps + success_steps(), 'RESOLUTION_FAILED', 'valid', verify,
+                          check=['false'], settings={'validationAttempts': 2})
 
     def test_failed_assistance_partial_usage(self):
         def verify(record, requests):
@@ -109,8 +149,9 @@ class ActualBinaryQualification(unittest.TestCase):
                     self.assertEqual(resolution['failure_origin'], 'arbitration')
                     summary = resolution['audit']['summary']
                     self.assertEqual(summary['resolution']['arbitration_requests'], {kind: 1})
+                    self.assertEqual(summary['validation']['executions'], 0)
 
-                output = self.execute_case(sid, 'merge', steps, 'SUCCESS', 'valid', verify)
+                output = self.execute_case(sid, 'merge', steps, 'SUCCESS', 'valid', verify, check=['false'])
                 self.assertEqual((output / 'repository' / 'policy.py').read_bytes(), partial)
                 self.assertEqual((output / 'repository' / 'notes.txt').read_bytes(), notes)
                 self.cases[-1].update(semantic_outcome='true_abstention', partial_edits_preserved=True)
@@ -124,7 +165,8 @@ class ActualBinaryQualification(unittest.TestCase):
             self.assertEqual(s['resolution']['attempts'], 2)
             self.assertEqual(s['conflicts']['resolved_by_llm'], 2)
             self.assertEqual(s['llm']['model_calls'], 6)
-        self.execute_case('006', 'rebase', steps, 'SUCCESS', 'valid', verify)
+            self.assertEqual(s['validation']['passed'], 2)
+        self.execute_case('006', 'rebase', steps, 'SUCCESS', 'valid', verify, check=['true'])
 
     def test_campaign_mixed_audit_coverage(self):
         with endpoint({'good': success_steps(), 'failed': [read_file(), {'status': 503}]}) as (port, requests):

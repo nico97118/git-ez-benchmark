@@ -209,6 +209,13 @@ def _summary(summary):
     return result
 
 
+def _version(document):
+    version = document.get('schema_version')
+    if type(version) is not int:
+        raise ValueError('Schema version must be an integer')
+    return version
+
+
 def parse_report(raw):
     result = observation()
     try:
@@ -224,16 +231,15 @@ def parse_report(raw):
         data = json.loads(raw, object_pairs_hook=unique_object, parse_constant=invalid_constant)
         if not isinstance(data, dict):
             raise ValueError('Audit must be an object')
-        result['outer_schema_version'] = data.get('schema_version') if type(data.get('schema_version')) is int else None
-        if result['outer_schema_version'] != 1:
+        result['outer_schema_version'] = _version(data)
+        if result['outer_schema_version'] != PROVENANCE['outer_schema_version']:
             result.update(state='unsupported', diagnostics=['Unsupported audit document schema'])
             return result
         summary = data.get('execution_summary')
         if not isinstance(summary, dict):
             raise ValueError('Summary must be an object')
-        version = summary.get('schema_version')
-        result['summary_schema_version'] = version if type(version) is int else None
-        if type(version) is int and version != 1:
+        result['summary_schema_version'] = _version(summary)
+        if result['summary_schema_version'] != PROVENANCE['summary_schema_version']:
             result.update(state='unsupported', diagnostics=['Unsupported public summary schema'])
             return result
         projected = _summary(summary)
@@ -334,5 +340,7 @@ def reimport(output):
         result = observation('collection_error', 'Cannot safely import retained evidence')
     result['historical'] = True
     dump(destination / 'audit.json', result)
-    dump(output / 'latest-audit.json', {'id': destination.name})
+    # A reader that cannot interpret the source cannot supersede its previous import.
+    if result['state'] != 'unsupported':
+        dump(output / 'latest-audit.json', {'id': destination.name})
     return result

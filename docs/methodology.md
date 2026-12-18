@@ -45,7 +45,11 @@ See [scenario authoring](scenarios.md) for the file and JSON contracts.
 Fix the corpus, exact Linux git-ez binary, images, architecture, execution budgets,
 visible checks and model settings. Review the campaign matrix with `--dry-run`,
 then run the selected profiles. Each execution starts from a new repository.
-The benchmark does not retry failed observations automatically.
+The benchmark does not retry failed observations automatically. Within one
+execution, git-ez can revise a proposal after a visible check exits with
+code 1–125. Each revision starts from the previous worktree edits. The
+`validationAttempts` setting limits attempts per proposal cycle, including
+the first one (default 3). These attempts count as one benchmark run.
 
 During resolution the container receives the prepared repository and selected
 executable, but no hidden tests or reference assets. Evaluation runs afterward

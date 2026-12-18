@@ -1,7 +1,7 @@
 """Metric semantics and complete-only populations shared by reports/comparisons."""
 from collections import Counter
 import statistics
-from .audit import TOKENS, STATES, PROVENANCE, consistency
+from .audit import TOKENS, STATES, consistency
 
 COUNTERS = {
     'conflicts': ('encountered', 'files', 'resolved_by_llm', 'unresolved'),
@@ -97,7 +97,10 @@ def integration_complete(record):
 
 
 def aggregate(records, planned):
-    states = Counter((r.get('resolution', {}).get('audit') or {}).get('state', 'missing') for r in records)
+    audits = [r.get('resolution', {}).get('audit') or {} for r in records]
+    states = Counter(a.get('state', 'missing') for a in audits)
+    contracts = [a.get('provenance') for a in audits if a.get('state') == 'valid']
+    contract = contracts[0] if contracts and all(c == contracts[0] for c in contracts) else None
     states['missing'] += planned - len(records)
     observations = [(r, values(r.get('resolution', {}), r.get('evaluation'))) for r in records]
     aggregates = {}
@@ -126,7 +129,7 @@ def aggregate(records, planned):
     completed = sum(integration_complete(r) for r in records)
     inspected = sum(bool(checks := [c for c in (r.get('evaluation') or {}).get('checks', []) if c['category'] == 'git' and c.get('mandatory', True)])
                     and all(c['status'] in {'PASS', 'FAIL'} for c in checks) for r in records)
-    return {'contract': PROVENANCE.copy(), 'states': {s: states[s] for s in STATES}, 'metrics': aggregates,
+    return {'contract': contract, 'states': {s: states[s] for s in STATES}, 'metrics': aggregates,
             'failure_categories': {k: origins[k] for k in ['provider', 'resolution', 'git', 'configuration', 'validation', 'interruption', 'internal', 'unknown']},
             'integration_completion': {'numerator': completed, 'denominator': planned,
                                        'rate': completed / planned if planned else None, 'inspected': inspected,

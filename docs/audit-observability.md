@@ -1,7 +1,7 @@
 # Audit observations and metrics
 
 The benchmark imports the public `execution_summary` v1 from the compact
-`<Git directory>/ez/audits/<execution-id>/report.json` report (schema v1). Git-ez
+`<Git directory>/ez/audits/<execution-id>/report.json` report (schema v2). Git-ez
 writes this report for native-only operations as well as assisted operations.
 Detailed schema-4 audit evidence, when available, lives alongside it.
 The verbatim summary schema and its source commit/SHA-256 are vendored under
@@ -43,7 +43,7 @@ Audits on shared writable storage are observations, not authenticated proof.
 
 | State | Meaning |
 | --- | --- |
-| `valid` | Finalized v1 summary, public schema validated, IDs consistent |
+| `valid` | Finalized v2 report with a valid v1 summary and matching IDs |
 | `missing` | No new audit; no internal metric value is inferred |
 | `incomplete` | New directory lacks its finalized report.json |
 | `invalid` | Malformed JSON/schema, inconsistent IDs or invalid metric semantics |
@@ -65,6 +65,8 @@ provenance, import diagnostics, relative evidence paths and an allowlisted
 `summary`. The normalized `summary` retains the public structure; there is no
 second detailed event store. Optional result extensions preserve benchmark result
 schema version 1 and historical records remain readable without migration.
+Aggregates report the contract shared by valid observations, or null when
+there is no single observed contract.
 
 Counters are complete only for their documented observation boundary. Token
 fields retain `{status, value, calls}` independently:
@@ -100,7 +102,7 @@ All source paths below are relative to `execution_summary`.
 | Resolution entries | `resolution.attempts`, `.initial_attempts` | Actual resolver entries | Per-execution distributions; no reconstruction from tool turns |
 | Retry/revision transitions | `resolution.automatic_retries`, `.user_requested_revisions`, `.validation_driven_revisions` | Requested transitions may not yield another entry; automatic/validation overlap | Separate distributions, never sum into attempts/provider retries |
 | Proposal counters | `resolution.accepted_proposals`, `.rejected_proposals`, `.invalid_proposals` | Documented admission/review/decision boundaries | Separate distributions; not independent correctness |
-| Configured checks | `validation.*` | Started executable checks and mutually exclusive outcomes | Complete per-execution distributions; hidden tests stay separate |
+| Configured checks | `validation.*` | Started proposal checks before staging and their outcomes | Complete per-execution distributions; hidden tests stay separate |
 | Decision validation | `decision_validation.*` | Narrow rationale/confidence validation | Not all safety guards or language correctness |
 | Generation entries | `llm.generation_calls` | Explicit top-level generation entries | Complete observed counts; not nested calls |
 | Model invocations/failed | `llm.model_calls`, `.failed_model_calls` | Genkit observed actions including nested/compression/failed calls | Complete distributions; not provider HTTP requests |
@@ -130,9 +132,12 @@ invocations -> RESOLUTION_FAILED with separate structured origin counts. Unknown
 remains unknown; stderr text is never matched. Internal audit status/outcome is
 preserved separately from the process and independent Git/functional evaluation.
 
-A successful exit still requires all mandatory Git and functional checks. A
-completed integration followed by a failed configured check is a resolution
-failure, with independently passing Git checks and possibly passing hidden tests.
+A failed proposal check can lead to an incremental correction. A run with
+one failed check followed by a passing check can still succeed. When the retry
+budget is exhausted, git-ez stops before staging and reports a validation
+failure (`RESOLUTION_FAILED`). Native integrations and arbitration without a
+proposal run zero checks. A successful integration still has to pass the
+benchmark's independent Git and hidden checks.
 An invalid/missing audit never makes an otherwise correct integration fail.
 Consistency diagnostics preserve disagreements in exit, operation, configured provider/model, claimed
 completion and independently checked Git state. External observations win for
@@ -184,7 +189,11 @@ cat results/RUN_ID/journals/ez/audits/EXECUTION_ID/report.json
 ./bench evaluate RUN_ID
 ```
 
-Reimport creates `audit-imports/audit-*/audit.json` and updates a latest pointer,
+Use `bench report` to read existing benchmark records from older campaigns.
+The importer marks raw v1 reports as `unsupported`. An unsupported import
+is recorded but does not replace the previously selected observation.
+
+Reimport creates `audit-imports/audit-*/audit.json` and normally updates a latest pointer,
 leaving original evidence, resolution metadata and every previous evaluation
 record untouched. Reports derive a current classification and retain
 `original_status` rather than editing past evaluation outcomes. Original recorded
