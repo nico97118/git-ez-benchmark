@@ -9,6 +9,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 
 def digest(value):
@@ -26,10 +27,17 @@ def identifier(prefix):
 def dump(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    # Atomic publication; callers allocate new run/evaluation IDs.
-    temp = path.with_name(path.name + '.tmp')
-    temp.write_text(json.dumps(value, indent=2, sort_keys=True) + '\n')
-    temp.replace(path)
+    publish(path, json.dumps(value, indent=2, sort_keys=True) + '\n')
+
+
+def publish(path, content):
+    temp = NamedTemporaryFile('w', dir=path.parent, encoding='utf-8', delete=False)
+    try:
+        with temp:
+            temp.write(content)
+        Path(temp.name).replace(path)
+    finally:
+        Path(temp.name).unlink(missing_ok=True)
 
 
 def read(path):

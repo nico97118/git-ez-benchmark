@@ -37,6 +37,9 @@
       ],
       "additionalProperties": false
     },
+    "profile_digest": {"type": "string"},
+    "selection_digest": {"type": "string"},
+    "timeout_override": {"type": ["number", "null"], "exclusiveMinimum": 0},
     "settings_digest": {
       "type": "string"
     },

@@ -46,6 +46,9 @@ def parser():
     run.add_argument('--profiles', type=Path)
     run.add_argument('--dry-run', action='store_true')
     run.add_argument('--max-executions', type=int)
+    resume = commands.add_parser('resume', help='Run only never-started cases of an interrupted launch')
+    resume.add_argument('result', metavar='RUN_ID')
+    resume.add_argument('--profiles', type=Path)
     qualify = commands.add_parser('qualify')
     qualify.add_argument('scenario', nargs='?')
     qualify.add_argument('--all', action='store_true')
@@ -125,10 +128,14 @@ def main(argv=None):
             document = read(output / 'report.json')
             print(terminal(document))
             return int(document['summary']['success'] != len(plan.matrix))
-        elif args.command == 'evaluate':
-            from .reevaluation import reevaluate
+        elif args.command in ('resume', 'evaluate'):
             from .views import terminal
-            output = reevaluate(root, locate(root, args.result))
+            if args.command == 'resume':
+                from .campaign import resume
+                output = resume(root, args.result, args.profiles)
+            else:
+                from .reevaluation import reevaluate
+                output = reevaluate(root, locate(root, args.result))
             document = read(output / 'report.json')
             print(terminal(document))
             return int(document['summary']['success'] != document['summary']['planned'])
@@ -155,6 +162,9 @@ def main(argv=None):
             else:
                 print(terminal(document))
                 print(render(path))
+    except KeyboardInterrupt:
+        print('Interrupted', file=sys.stderr)
+        return 130
     except (ValueError, KeyError, OSError, RuntimeError, jsonschema.ValidationError, yaml.YAMLError) as error:
         print(f'Error: {error}', file=sys.stderr)
         return 2

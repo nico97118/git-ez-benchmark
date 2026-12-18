@@ -1,12 +1,14 @@
 """Independent storage and preflight invariants."""
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from benchmark.preparation import limits
-from benchmark.storage import allocate, locate, safe_path
+from benchmark.storage import allocate, exclusive, locate, safe_path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,6 +31,29 @@ class StorageTests(unittest.TestCase):
         self.profile['settings']['validationattempts'] = 4
         with self.assertRaisesRegex(ValueError, 'Duplicate case-insensitive'):
             limits({}, self.profile)
+
+    def test_directory_lock_survives_report_replacement_across_processes(self):
+        from benchmark.common import dump
+        first = allocate(self.root, 'run')
+        other = allocate(self.root, 'run')
+        probe = """from pathlib import Path
+from benchmark.storage import exclusive
+import sys
+try:
+    with exclusive(Path(sys.argv[1])):
+        pass
+except ValueError:
+    sys.exit(3)
+"""
+        def acquire(path):
+            return subprocess.run([sys.executable, '-B', '-c', probe, path], cwd=ROOT, timeout=10).returncode
+
+        with exclusive(first):
+            dump(first / 'report.json', {})
+            dump(first / 'report.json', {'updated': True})
+            self.assertEqual(acquire(first), 3)
+            self.assertEqual(acquire(other), 0)
+        self.assertEqual(acquire(first), 0)
 
     def test_result_path_boundaries(self):
         path = allocate(self.root, 'run')

@@ -1,8 +1,7 @@
 """Offline views of the public report. Never open repositories or local evidence."""
 from html import escape
-from tempfile import NamedTemporaryFile
-from pathlib import Path
 
+from .common import publish
 from .report import load_report
 
 
@@ -90,7 +89,5 @@ def render(path):
         raise ValueError('Expected a JSON report')
     page = html(load_report(path))
     target = path.with_suffix('.html')
-    with NamedTemporaryFile('w', dir=target.parent, encoding='utf-8', delete=False) as temp:
-        temp.write(page)
-    Path(temp.name).replace(target)
+    publish(target, page)
     return target
