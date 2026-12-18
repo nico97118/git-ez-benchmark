@@ -19,3 +19,15 @@ def evaluation_revision(root):
 def initial_identity(state):
     """Git content/state is controlled; the preparing host Git is provenance."""
     return {key: value for key, value in state.items() if key != 'git_version'}
+
+
+def problem_digest(initial, operation, data):
+    return digest([initial_identity(initial), operation, data['expectations']])
+
+
+def functional_digest(problem, data, tests, image, revision):
+    """Only evaluation inputs can change when replaying a saved resolution."""
+    env = data.get('environment', {})
+    return digest([problem, revision, tests, data['evaluation']['entrypoint'], image.get('id'),
+                   data.get('timeouts', {}).get('evaluation', 60),
+                   env.get('cpus', 2), env.get('memory', '1g'), env.get('pids', 256)])

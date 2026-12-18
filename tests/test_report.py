@@ -96,7 +96,7 @@ class ReportTests(unittest.TestCase):
 
         context = {'binary': {}, 'execution_contract': 4, 'evaluation_revision': 'rev',
                    'evaluation_contract': 'contract', 'cases': [
-                       {'scenario': data['id'], 'operation': op, 'initial': {},
+                       {'scenario': data['id'], 'operation': op, 'initial': {}, 'problem_digest': 'a'*64, 'functional_digest': 'b'*64,
                         'limits': {'check': []}, 'resolution_image': {}, 'evaluation_image': {},
                         'scenario_fingerprint': 'scenario', 'evaluation_fingerprint': 'tests'}
                        for _, data, op in plan.cases]}
@@ -119,7 +119,7 @@ class ReportTests(unittest.TestCase):
         plan = expand(ROOT, {}, PROFILE, filters={'ids': ['001']})
         doc = new_report(source.name, plan)
         for row in doc['cases']:
-            row['limits'] = {}
+            row.update(difficulty=5, language='old', tags=['obsolete'], limits={}, problem_digest='a'*64, functional_digest='b'*64)
             finish(row, {'status': 'FUNCTIONAL_FAILURE', 'resolution': {'duration': 2.5}})
         save(source, doc)
         _, data, op = plan.cases[0]
@@ -130,7 +130,7 @@ class ReportTests(unittest.TestCase):
              'resolution': {'exit_code': 0}})
         dump(evidence / 'resolution.json', {'exit_code': 0, 'duration': 2.5})
         original = fingerprint(source)
-        evaluation = {'environment': {}, 'evaluation_fingerprint': 'new',
+        evaluation = {'environment': {'id': 'image'}, 'evaluation_fingerprint': 'new',
                       'checks': [{'id': 'test', 'category': 'functional', 'status': 'PASS'}]}
         with patch('benchmark.evaluation.evaluate_copy', return_value=evaluation) as evaluate, \
              patch('benchmark.execution.run') as resolve:
@@ -141,8 +141,31 @@ class ReportTests(unittest.TestCase):
         self.assertIn('Previous', (source.parent / result['id'] / 'report.html').read_text())
         self.assertEqual(result['source'], source.name)
         first, missing = result['cases']
+        for row in (first, missing):
+            self.assertEqual((row['difficulty'], row['language'], row['tags']),
+                             (data['difficulty'], data['language'], data['tags']))
         self.assertEqual((first['previous_status'], first['status']), ('FUNCTIONAL_FAILURE', 'SUCCESS'))
         self.assertEqual(first['metrics']['wall_seconds']['value'], 2.5)
         self.assertEqual(first['evaluation_fingerprint'], 'new')
+        self.assertEqual(first['problem_digest'], 'a'*64)
+        self.assertNotEqual(first['functional_digest'], 'b'*64)
         self.assertEqual(missing['state'], 'unavailable')
         self.assertNotIn('status', missing)
+
+    def test_functional_identity_tracks_inputs_not_catalog_labels(self):
+        from benchmark.contracts import functional_digest, problem_digest
+        _, data, op = expand(ROOT, {}, PROFILE, filters={'ids': ['001']}).cases[0]
+        state = {'head': 'abcd', 'git_version': 'one'}
+        problem = problem_digest(state, op, data)
+        self.assertEqual(problem, problem_digest(dict(state, git_version='two'), op, dict(data, difficulty=5)))
+        self.assertNotEqual(problem, problem_digest(state, dict(op, target='other'), data))
+        self.assertNotEqual(problem, problem_digest(state, op, dict(data, expectations={})))
+        self.assertNotEqual(problem, problem_digest(dict(state, head='other'), op, data))
+
+        def identity(scenario=data, tests='tests'):
+            return functional_digest(problem, scenario, tests, {'id': 'image'}, 'revision')
+
+        self.assertEqual(identity(), identity(dict(data, description='new', timeouts={'resolution': 1})))
+        self.assertNotEqual(identity(), identity(tests='changed'))
+        self.assertNotEqual(identity(), identity(dict(data, evaluation={'entrypoint': 'other'})))
+        self.assertNotEqual(identity(), identity(dict(data, timeouts={'evaluation': 1})))
