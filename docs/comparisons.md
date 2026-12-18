@@ -76,6 +76,10 @@ model settings and network mode. Namespace prefixes in model identifiers are
 preserved. Model settings such as temperature/context distinguish configurations;
 alias names, executable paths and credential variable names do not. Agent turn
 and tool-call budgets and visible checks belong to the shared reference.
+With a visible check, set `settings.validationAttempts` consistently across
+profiles or omit it everywhere to use the selected binary's default.
+Reports for execution contracts before v4 keep this setting in the model
+configuration, so those comparisons can include different retry budgets.
 Secrets never belong in any identity or published report. APIs with the same
 protocol are not assumed to serve the same model.
 

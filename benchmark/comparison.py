@@ -32,7 +32,7 @@ def group_report(root, value):
         campaigns.append({'id': path.name, 'planned': len(campaign['matrix']), 'path': str(path.relative_to(group))})
         cids = {}
         for name, profile in campaign['profiles'].items():
-            config = configuration(profile)
+            config = configuration(profile, corpus)
             cid = digest(config)
             if campaign.get('configurations', {}).get(name) != config:
                 raise ValueError('Campaign configuration identity was modified')

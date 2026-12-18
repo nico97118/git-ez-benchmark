@@ -2,23 +2,42 @@
 import re
 import jsonschema
 from pathlib import Path
+from . import contracts
 from .common import digest, dump, identifier, inside, read, redact
 
-COMMON_SETTINGS = ('agentMaxTurns', 'agentMaxToolCalls')
+
+def _split_settings(profile, corpus):
+    """Reconstruct the original split between shared budgets and model settings."""
+    version = contracts.EXECUTION_VERSION if corpus is None else corpus.get('execution_contract', 1)
+    settings = profile.get('settings', {}).copy()
+    keys = ['agentMaxTurns', 'agentMaxToolCalls']
+    if version < 4:
+        return {key: settings.pop(key, None) for key in keys}, settings
+
+    # Git configuration keys are case-insensitive. Never let JSON key order pick a budget.
+    names = {key.lower(): key for key in settings}
+    if len(names) != len(settings):
+        raise ValueError('Duplicate case-insensitive git-ez setting')
+    if profile.get('check') and 'validationattempts' in names:
+        keys.append('validationAttempts')
+    budgets = {key: settings.pop(names.get(key.lower()), None) for key in keys}
+    return budgets, settings
 
 
-def configuration(profile):
+def configuration(profile, corpus=None):
     """Public identity; aliases, executable paths and credential variable names are not settings."""
+    _, settings = _split_settings(profile, corpus)
     return redact({'provider': profile['provider'], 'model': profile['model'],
                    'endpoint': profile.get('endpoint'), 'network': profile.get('network', 'bridge'),
-                   'settings': {k: v for k, v in profile.get('settings', {}).items() if k not in COMMON_SETTINGS}})
+                   'settings': settings})
 
 
-def limits(data, profile, timeout=None):
+def limits(data, profile, timeout=None, *, corpus=None):
+    budgets, _ = _split_settings(profile, corpus)
     return {'resolution_timeout': timeout or profile.get('timeout') or data.get('timeouts', {}).get('resolution', 300),
             'evaluation_timeout': data.get('timeouts', {}).get('evaluation', 60),
             'resources': {k: data.get('environment', {}).get(k, v) for k, v in {'cpus': 2, 'memory': '1g', 'pids': 256}.items()},
-            'agent': {k: profile.get('settings', {}).get(k) for k in COMMON_SETTINGS},
+            'agent': budgets,
             'check': profile.get('check', [])}
 
 
@@ -142,7 +161,7 @@ def allocate_campaign(context, definition, profiles, matrix, campaign_id=None):
     output = context['group'] / 'campaigns' / campaign_id
     output.mkdir(parents=True)
     expected = {(c['scenario'], c['operation']['id']) for c in context['corpus']['cases']}
-    configs = {name: configuration(profile) for name, profile in profiles.items()}
+    configs = {name: configuration(profile, context['corpus']) for name, profile in profiles.items()}
     full = context['corpus'].get('scope') != 'individual' and all({(r['scenario'], r['operation']) for r in matrix if r['profile'] == name} == expected for name in profiles)
     record = {'schema_version': 1, 'id': campaign_id, 'definition': definition,
               'profiles': profiles, 'configurations': configs, 'matrix': matrix, 'runs': [],

@@ -5,7 +5,7 @@ from .storage import configuration, digest, group_of, limits, locate, safe_path,
 from .contracts import initial_identity
 
 
-def conditions(record):
+def conditions(record, corpus=None):
     evaluation = record.get('evaluation') or {}
     environment = record.get('environment') or {}
     profile = record.get('profile') or {}
@@ -18,20 +18,20 @@ def conditions(record):
         'executable': {k: record.get('executable', {}).get(k) for k in ('version', 'sha256')},
         'resolution_image': {k: environment.get(k) for k in ('id', 'architecture', 'os')},
         'evaluation_image': evaluation.get('environment', {}).get('id'),
-        'limits': limits(record.get('scenario', {}), profile, record.get('resolution', {}).get('timeout_seconds')),
+        'limits': limits(record.get('scenario', {}), profile, record.get('resolution', {}).get('timeout_seconds'), corpus=corpus),
     })
     if environment.get('limits') is not None:
         values['limits']['resources'] = environment['limits']
     return values
 
 
-def compatibility(left, right):
-    a, b = conditions(left), conditions(right)
+def compatibility(left, right, corpus=None):
+    a, b = conditions(left, corpus), conditions(right, corpus)
     return [key for key in a if a[key] != b[key]]
 
 
 def reference_errors(record, case, identity, config, corpus):
-    actual = conditions(record)
+    actual = conditions(record, corpus)
     expected = {key: case[key] for key in ('scenario_fingerprint', 'evaluation_fingerprint', 'initial', 'operation', 'limits')}
     expected['initial'] = initial_identity(expected['initial'])
     expected.update({
@@ -52,7 +52,7 @@ def reference_errors(record, case, identity, config, corpus):
     if not record.get('evaluation'):
         unavailable.update(('evaluation_revision', 'evaluation_contract', 'evaluation_image'))
     errors = [key + ' differs from corpus' for key in expected if key not in unavailable and actual[key] != expected[key]]
-    if configuration(record['profile']) != {k: config[k] for k in ('provider', 'model', 'endpoint', 'network', 'settings')}:
+    if configuration(record['profile'], corpus) != {k: config[k] for k in ('provider', 'model', 'endpoint', 'network', 'settings')}:
         errors.append('configuration differs from campaign')
     resources = record.get('environment', {}).get('limits')
     if resources is not None and resources != case['limits']['resources']:

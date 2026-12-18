@@ -6,10 +6,25 @@ import unittest
 from test_storage import StorageFixture
 from benchmark.common import dump, read
 from benchmark.comparison import generate, group_report
+from benchmark.reporting import compare
 from benchmark.storage import linked_run
 
 
 class ComparisonTests(StorageFixture, unittest.TestCase):
+    def test_pre_v4_campaigns_keep_validation_attempts_in_model_settings(self):
+        for i, profile in enumerate(self.profiles.values(), 1):
+            profile['check'] = ['make', 'test']
+            profile['settings']['validationAttempts'] = i
+        with patch('benchmark.contracts.EXECUTION_VERSION', 3):
+            context = self.context()
+            first = self.campaign(context)
+            second = self.campaign(context, campaign_id='campaign-repeat')
+        self.assertNotIn('validationAttempts', context['corpus']['cases'][0]['limits']['agent'])
+        self.assertEqual(read(first / 'campaign.json')['configurations']['a']['settings']['validationAttempts'], 1)
+        self.assertTrue(compare(self.root, first, second)['compatible'])
+        runs = group_report(self.root, context['group'])['runs']
+        self.assertEqual({row['status'] for row in runs}, {'SUCCESS'})
+
     def test_models_sharing_openrouter_remain_separate(self):
         context = self.context()
         self.campaign(context, missing=(0,))
