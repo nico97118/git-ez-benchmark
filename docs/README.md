@@ -1,6 +1,6 @@
 # Documentation
 
-Start with the [project README](../README.md) and
+Start with the [two-launch walkthrough](../README.md#from-two-launches-to-one-comparison) and
 [test methodology](methodology.md).
 
 ## Using the benchmark
@@ -9,7 +9,7 @@ Start with the [project README](../README.md) and
 - [Corpus coverage and qualification evidence](corpus.md)
 - [Adding and qualifying scenarios](scenarios.md)
 - [Campaigns, run records, outcomes and re-evaluation](results.md)
-- [Reading reports side by side](comparisons.md)
+- [Comparing experiments with bench compare](comparisons.md)
 - [Architecture, reproducibility and isolation limits](architecture.md)
 - [Audit metrics and coverage](audit-observability.md)
 - [Contributing and infrastructure checks](../CONTRIBUTING.md)

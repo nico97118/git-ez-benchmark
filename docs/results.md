@@ -1,5 +1,7 @@
 # Campaigns, reports and results
 
+For a complete example, follow the [two-launch walkthrough](../README.md#from-two-launches-to-one-comparison).
+
 Each campaign produces a portable `report.json` and an offline `report.html`.
 Run `./bench report /path/to/report.json` to recreate the HTML from that file alone.
 

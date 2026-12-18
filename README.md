@@ -1,6 +1,6 @@
 # git-ez-benchmark
 
-A functional benchmark for the [Go implementation of git-ez](https://github.com/nico97118/git-ez-go).
+A functional benchmark for the [Go implementation of git-ez](https://github.com/nico97118/git-ez).
 It measures whether native Git merges and rebases preserve the behavior intended
 by both branches, using independent tests rather than LLM grading or a source-code match.
 
@@ -8,6 +8,124 @@ The corpus contains **23 self-contained scenarios, 41 merge/rebase cases,
 and 11 language/template classifications**. It covers clean integrations, overlapping
 edits, renames, API migrations, successive rebase conflicts and decisions requiring human arbitration. This is a small
 experimental test bench for git-ez, not a general model leaderboard.
+
+## From two launches to one comparison
+
+This walkthrough compares two profiles on the same two arbitration cases.
+Each case asks whether git-ez stops for a human decision. You can preview the
+selection without a binary, Docker daemon, credentials or model calls.
+
+### 1. Install and inspect the catalog
+
+Use Linux or macOS with Python 3.11+ and Git 2.38+. Run the commands from the
+checkout root. Docker Engine or Docker Desktop is required for qualification
+and actual launches.
+
+```sh
+git clone https://github.com/nico97118/git-ez-benchmark.git
+cd git-ez-benchmark
+scripts/bootstrap.sh
+./bench list --tag human-arbitration
+./bench show 018
+```
+
+Build both images to qualify the entire catalog. Image construction needs
+network access. Qualification runs local checks without contacting a model.
+
+```sh
+scripts/build-image.sh
+scripts/build-image.sh --polyglot  # scenarios 011–017 and 021
+./bench qualify --all
+```
+
+### 2. Configure two profiles
+
+```sh
+cp -n profiles.example.yaml profiles.local.yaml
+```
+
+Edit the ignored `profiles.local.yaml`. Set both `executable` fields to the
+same absolute path to a **Linux git-ez binary** matching Docker's architecture.
+On macOS, supply a Linux build too. See [installation and profiles](docs/installation.md)
+for build instructions and container networking.
+
+- **`local-qwen`** uses Ollama. Check the installed model ID and make sure
+  the container can reach the endpoint.
+- **`remote-model-a`** uses OpenRouter. Replace the model placeholder with
+  the exact model ID. Keep `credential_env: OPENROUTER_API_KEY` in the YAML.
+  Supply the value privately in the launch environment through your secret
+  manager. Never put the key in the file, endpoint, command line or report.
+
+### 3. Preview the same selection for both profiles
+
+```sh
+./bench run --tag human-arbitration --profile local-qwen --dry-run
+./bench run --tag human-arbitration --profile remote-model-a --dry-run
+```
+
+Each preview should list **2 executions** (018 and 019). This checks the
+selection and profile syntax. It does not test connectivity or the binary.
+
+For a larger experiment, replace `--tag human-arbitration` in both previews
+and both launches with `--campaign campaigns/example.yaml`. That selects
+39 operations at levels 1–4 with two repetitions each, **78 executions per
+profile**. Use `--difficulty 5` alone for the two historical merges.
+[CLI filters narrow the YAML selection](docs/scenarios.md#selecting-operations).
+
+### 4. Launch once per profile and save the IDs
+
+**These commands invoke the configured models and may incur charges.**
+Run them separately. A launch with unsuccessful cases exits with code 1
+and still produces a report.
+
+```sh
+./bench run --tag human-arbitration --profile local-qwen
+./bench run --tag human-arbitration --profile remote-model-a
+```
+
+Each launch prints a `Report:` path. In
+`results/run-20261218T100000-aaaaaaaaaaaa/report.json`, the ID is the
+directory name beginning with `run-`. Replace the two example IDs below
+with your own. Keep the same shell for the comparison.
+
+```sh
+RUN_A=run-20261218T100000-aaaaaaaaaaaa
+RUN_B=run-20261218T101500-bbbbbbbbbbbb
+./bench report "$RUN_A"
+./bench report "$RUN_B"
+```
+
+Open each `results/<id>/report.html` offline. The JSON is the source of truth.
+After an interruption, inspect it before [resuming pending work](docs/results.md#resume-an-interrupted-launch).
+Resuming can incur charges.
+
+### 5. Compare the results offline
+
+```sh
+./bench compare "$RUN_A" "$RUN_B"
+```
+
+Open **`comparison.html`** in the current directory with JavaScript enabled.
+No model, credentials or Docker daemon are needed. Check coverage first,
+expand **Success** or **Failure**, then select an operation to inspect its
+repetitions. An expected abstention counts as success. The comparison gives
+each shared operation equal weight. Individual reports count every planned
+repetition, so their rates can differ.
+
+![Comparison of three simulated launches with success and failure counts](docs/examples/comparison.png)
+
+*Illustration with three synthetic launches on a wider selection. These
+figures do not measure real models.*
+
+Use `--output PATH` for another destination or `--json` for machine-readable
+output. Choose a new file for shell redirection, which truncates existing files.
+The [comparison guide](docs/comparisons.md) covers exclusions, partial data
+and reevaluations. Comparison requires new schema 2 reports. Keep older
+HTML exports for reference.
+
+**Before sharing**, review the exported HTML and JSON for identifying metadata
+such as profile names, models and check IDs. Keep `artifacts/`, credentials and
+local profiles private. Never commit generated campaign results.
 
 ## How it works
 
@@ -54,51 +172,16 @@ flowchart TD
     B --> Q
 ```
 
-## Get started without a model
+### Human arbitration cases
 
-Requires Python 3.11+, Git 2.38+ and Docker Engine/Desktop on Linux or macOS.
-Run from a source checkout; keep the checkout to use its scenarios and schemas.
-
-```sh
-scripts/bootstrap.sh
-./bench list
-./bench show 004
-scripts/build-image.sh
-scripts/build-image.sh --polyglot  # required for scenarios 011–017
-./bench qualify --all
-```
-
-Image construction needs network access. Qualification uses local fixtures and
-installed toolchains, with no provider credentials or package downloads.
-See [installation and troubleshooting](docs/installation.md).
-
-## Run a benchmark
-
-Provide a Linux git-ez binary matching Docker's architecture; a native macOS
-binary cannot run in the container. Nothing downloads or replaces it automatically.
-
-```sh
-cp profiles.example.yaml profiles.local.yaml
-# Edit executable paths, exact model IDs and settings in this ignored local file.
-./bench run --campaign campaigns/example.yaml --profile local-qwen --dry-run
-./bench run --tag human-arbitration --profile local-qwen --dry-run
-# The next two commands invoke your configured model and may incur charges:
-./bench run 004 --operation rebase --profile local-qwen
-./bench run --campaign campaigns/example.yaml --profile local-qwen
-# Use the launch ID printed by bench run.
-./bench report RUN_ID
-```
-
-Use one `--profile` per launch. See [selection filters](docs/scenarios.md#selecting-operations)
-and [campaign migration](docs/results.md) for YAML examples.
-
-Use `./bench list --difficulty 5` for the two historical merges.
-The example campaign selects levels 1–4 and plans **78 executions per profile** (39 cases × 2 repetitions).
-The dry run requires no executable or model connection. Each launch writes
-`results/<id>/report.json` and an offline `report.html`. Open the HTML directly or
-regenerate it with `./bench report path/to/report.json`. Keep `artifacts/` private.
-After an interruption, inspect the report first. [`./bench resume RUN_ID`](docs/results.md#resume-an-interrupted-launch)
-can incur charges for cases that never started.
+Scenarios 018 and 019 expect a human decision for incompatible or
+undetermined functional intentions. A run succeeds when the public git-ez
+report identifies arbitration and the offline evaluator independently verifies
+the original merge, refs and exact index entries, including the unmerged
+alternatives. Partial working-tree edits and untracked files can remain when
+assistance stops. A generic nonzero exit does not count as an abstention.
+Reports expose semantic outcome counts alongside the existing run status and
+usage metrics.
 
 ## Documentation
 
@@ -128,23 +211,3 @@ measured. Inspect generated artifacts before sharing them.
 [the upstream MIT license](scenarios/022-derangements-release/LICENSE). Python dependencies and container toolchains retain their
 upstream licenses. This repository benchmarks git-ez as an external executable;
 it does not include the executable or a model client.
-
-### Human arbitration cases
-
-Scenarios 018 and 019 expect a human decision for incompatible or
-undetermined functional intentions. A run succeeds when the public git-ez
-report identifies arbitration and the offline evaluator independently verifies
-the original merge, refs and exact index entries, including the unmerged
-alternatives. Partial working-tree edits and untracked files can remain when
-assistance stops. A generic nonzero exit does not count as an abstention.
-Reports expose semantic outcome counts alongside the existing run status and
-usage metrics.
-
-## Compare experiments
-
-```sh
-./bench compare RUN_A RUN_B
-```
-
-Open `comparison.html` in the current directory. See the [comparison guide](docs/comparisons.md)
-for eligibility rules, investigation filters and JSON export.
