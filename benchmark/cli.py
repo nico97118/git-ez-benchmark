@@ -57,10 +57,18 @@ def parser():
     import_audit = commands.add_parser('import-audit', help='Append an offline audit import from retained evidence')
     import_audit.add_argument('result')
     import_audit.add_argument('case', help='Case ID in this launch')
+    compare = commands.add_parser('compare', help='Compare two or more independent launches')
+    compare.add_argument('reports', nargs='+', metavar='RUN_OR_PATH')
+    compare.add_argument('--json', action='store_true', help='Write only comparison JSON to stdout')
     report = commands.add_parser('report')
     report.add_argument('result')
     report.add_argument('--json', action='store_true')
     return p
+
+
+def report_path(root, name):
+    path = Path(name)
+    return path if path.is_file() else locate(root, name) / 'report.json'
 
 
 def main(argv=None):
@@ -150,12 +158,15 @@ def main(argv=None):
             for name in ('resolution.json', 'audit-imports'):
                 safe_path(root, evidence / name)
             print(json.dumps(reimport(evidence), indent=2))
+        elif args.command == 'compare':
+            from .comparison import compare, terminal
+            paths = [report_path(root, name) for name in args.reports]
+            result = compare(paths)
+            print(json.dumps(result, indent=2, allow_nan=False) if args.json else terminal(result))
         elif args.command == 'report':
             from .report import load_report
             from .views import render, terminal
-            path = Path(args.result)
-            if not path.is_file():
-                path = locate(root, args.result) / 'report.json'
+            path = report_path(root, args.result)
             document = load_report(path)
             if args.json:
                 print(json.dumps(document, indent=2))

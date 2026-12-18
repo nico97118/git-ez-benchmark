@@ -118,3 +118,12 @@ def compare(paths):
     return dict(result, schema_version=1, divergent=sum(op['divergent'] for op in operations),
                 common_success=sum(op['common_success'] for op in operations),
                 summary=[summary(operations, i) for i in range(len(result['experiments']))])
+
+
+def terminal(result):
+    lines = [f"{len(result['operations'])} common operations, {result['divergent']} divergent, "
+             f"{len(result['excluded'])} excluded"]
+    for exp, stats in zip(result['experiments'], result['summary']):
+        lines.append(f"{exp['id']} ({exp['profile']['model']}): {stats['rate']:.1%} success, "
+                     f"{stats['completed']}/{stats['planned']} completed")
+    return '\n'.join(lines)
