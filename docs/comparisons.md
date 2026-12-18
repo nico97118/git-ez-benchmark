@@ -1,5 +1,8 @@
 # Comparing experiments
 
+Start with the [two-launch walkthrough](../README.md#from-two-launches-to-one-comparison)
+to configure profiles, preview a selection and find the IDs printed by each run.
+
 Open the generated `comparison.html` offline. Scope filters recompute the
 summary. Investigation filters only narrow the matrix. Select an operation
 to inspect repetitions. The default destination is the current directory.
@@ -53,7 +56,6 @@ measure evaluation time anew.
   status (FAIL, ERROR or SKIPPED). Frequencies stay within one operation and
   failure kind, since test IDs are local to a scenario. Open a repetition to
   inspect Git, proposals, validation, model usage and the raw JSON.
-  An absent failure category has no diagnostic
-  rate. A single sample says nothing about stability.
+  An absent failure category has no diagnostic rate. A single sample says nothing about stability.
 - Treat partial token totals as lower bounds. No complete observation means
   unavailable, even when other measurements exist.

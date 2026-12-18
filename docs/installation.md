@@ -12,7 +12,7 @@ use a daemon accessible to your account; scripts do not invoke sudo. Run:
 scripts/bootstrap.sh
 scripts/build-image.sh
 scripts/build-image.sh --polyglot  # required for the complete current corpus
-cp profiles.example.yaml profiles.local.yaml
+cp -n profiles.example.yaml profiles.local.yaml
 ```
 
 Bootstrap installs pinned resolved Python dependencies into `.venv`. The only
@@ -22,7 +22,7 @@ tests and basic C development tools, with no hidden tests or solutions baked in.
 The optional `git-ez-benchmark:polyglot-1` image adds Node.js, TypeScript, Jinja2,
 Go, Java, PHP and Mono C#. Build the foundation first, then use `--polyglot`;
 this reuses the existing foundation instead of silently replacing its image.
-Only scenarios 011–017 select the larger image. The same selected image is used
+Only scenarios 011–017 and 021 select the larger image. The same selected image is used
 for resolution and evaluation, with no hidden assets baked into either image.
 All toolchain installation happens during image construction. Scenario runtime
 and qualification need no npm, Maven, Composer, NuGet or Go-module downloads.
@@ -122,7 +122,7 @@ starting containers, preparing scenarios or contacting any model.
   account access. The benchmark records infrastructure errors; it cannot grant
   daemon access itself.
 - Missing image: run `scripts/build-image.sh`, then `scripts/build-image.sh --polyglot`
-  for scenarios 011–017; runtime uses `--pull=never`.
+  for scenarios 011–017 and 021; runtime uses `--pull=never`.
 - Bind-mount errors: use paths shared with Desktop, without commas. Executable
   and repository ownership must allow the host UID to write/read respectively.
 - `exec format error`: choose a Linux binary matching the Docker image, not the

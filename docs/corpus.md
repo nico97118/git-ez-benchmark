@@ -123,7 +123,7 @@ does not add observations to past campaigns or make different corpora directly
 comparable.
 
 See [scenario authoring](scenarios.md) for the hidden evaluation contract and
-[reading reports side by side](comparisons.md) for comparison criteria.
+[comparing experiments](comparisons.md) for comparison criteria.
 
 ## Earlier qualification evidence: scenarios 001–010 (2026-11-29)
 
