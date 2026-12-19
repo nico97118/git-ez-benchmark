@@ -1,10 +1,10 @@
 # Scenario corpus
 
 The corpus mixes small baseline exercises with production-inspired synthetic
-maintenance histories and two historical more-itertools merges.
+maintenance histories and two historical merges from two projects.
 After building the images, qualification needs no downloads, models,
 API credentials or package installation.
-Scenarios 011–017 and 021–022 use a separately built toolchain image.
+Scenarios 011–017 and 021–023 use a separately built toolchain image.
 Use the Go implementation of git-ez for actual model runs.
 
 | ID | Language | Level | Operations | Main challenge |
@@ -31,7 +31,7 @@ Use the Go implementation of git-ez for actual model runs.
 | 020 | Python | 3 | merge, rebase | Queue timeouts and structured job failure reporting |
 | 021 | JavaScript | 3 | merge, rebase | Custom query separators and percent decoding |
 | 022 | Python | 5 | merge | Run-length encoding, exact predicate counts and iterator differences |
-| 023 | Python | 5 | merge | Python 3.10 migration, public API removal and streaming tails |
+| 023 | Go | 5 | merge | Top-level nil documents, v2 custom YAML marshaling and error propagation |
 
 The 23 scenarios cover 41 operations across eleven language/template classifications.
 Difficulty describes the task and does not weight the score.
@@ -40,8 +40,8 @@ Difficulty describes the task and does not weight the score.
 
 [022](../scenarios/022-run-length-streams/README.md) combines run-length
 encoding and iterator predicates in more-itertools.
-[023](../scenarios/023-python310-recipes/README.md) combines the Python 3.10
-migration with streaming tail support. These histories share upstream ancestry.
+[023](../scenarios/023-yaml-marshaler/README.md) ports a go-yaml nil document
+fix and its regression test across the v1 to v2 marshaler migration.
 
 Each bundle contains the original parents and their ancestry, including tests
 and intermediate merges. Only the selected bundle is cloned. No bundle ships
@@ -53,6 +53,10 @@ the API that the feature extended. Either keeping it or asking for arbitration
 was defensible. The numeric selector `022` now picks `022-run-length-streams`.
 Keep results for these two IDs separate. Rebuild the polyglot image for the
 new case to install the historical package's `six` dependency.
+
+The former `023-python310-recipes` had a single import conflict. All three
+automatic block selections passed its behavior checks. The numeric selector
+`023` now picks `023-yaml-marshaler`. Keep reports for the two full IDs separate.
 
 ```sh
 ./bench list --difficulty 5

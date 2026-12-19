@@ -1,0 +1,35 @@
+schema_version: 1
+id: 023-yaml-marshaler
+name: Top-level nulls across go-yaml's Marshaler migration
+description: Preserve nil document encoding, the v2 custom marshaler contract and its error propagation while carrying the v1 regression into the v2 tests.
+difficulty: 5
+language: go
+tags: [historical, go-yaml, serialization, api-migration]
+repository:
+  type: bundle
+  bundle: repository.bundle
+  network: false
+operations:
+- id: merge
+  type: merge
+  checkout: marshaler-v2
+  target: nil-document
+expectations:
+  conflict_expected: true
+  clean_worktree: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  reference: evaluation/reference.patch
+  negative_controls:
+  - ours
+  - theirs
+  - id: root-only
+    script: evaluation/root-only.sh
+  - id: swallow-error
+    script: evaluation/swallow-error.sh
+  - id: skip-marshaler
+    script: evaluation/skip-marshaler.sh
+  - id: lost-regression
+    script: evaluation/lost-regression.sh
+environment:
+  image: git-ez-benchmark:polyglot-1
