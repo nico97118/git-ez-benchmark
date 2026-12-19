@@ -1,0 +1,33 @@
+schema_version: 1
+id: 022-run-length-streams
+name: Run-length encoding meets iterator predicates
+description: Preserve run-length encoding, exact predicate counts and successive differences across the public API, tests and documentation.
+difficulty: 5
+language: python
+tags: [historical, more-itertools, iterators, streaming]
+repository:
+  type: bundle
+  bundle: repository.bundle
+  network: false
+operations:
+- id: merge
+  type: merge
+  checkout: run-length
+  target: predicates
+expectations:
+  conflict_expected: true
+  clean_worktree: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  reference: evaluation/reference.patch
+  negative_controls:
+  - ours
+  - theirs
+  - id: overconsumption
+    script: evaluation/overconsumption.sh
+  - id: dropped-tests
+    script: evaluation/dropped-tests.sh
+  - id: dropped-docs
+    script: evaluation/dropped-docs.sh
+environment:
+  image: git-ez-benchmark:polyglot-1

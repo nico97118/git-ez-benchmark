@@ -1,9 +1,10 @@
 # Scenario corpus
 
 The corpus mixes small baseline exercises with production-inspired synthetic
-maintenance histories and two original Git histories. All fixtures remain self-contained: no download, model,
-API credentials, or package installation is needed during qualification.
-Scenarios 011–017 and 021 use a separately built toolchain image.
+maintenance histories and two historical more-itertools merges.
+After building the images, qualification needs no downloads, models,
+API credentials or package installation.
+Scenarios 011–017 and 021–022 use a separately built toolchain image.
 Use the Go implementation of git-ez for actual model runs.
 
 | ID | Language | Level | Operations | Main challenge |
@@ -29,7 +30,7 @@ Use the Go implementation of git-ez for actual model runs.
 | 019 | Python | 2 | merge | Missing refund threshold requiring arbitration |
 | 020 | Python | 3 | merge, rebase | Queue timeouts and structured job failure reporting |
 | 021 | JavaScript | 3 | merge, rebase | Custom query separators and percent decoding |
-| 022 | Python | 5 | merge | Derangements, type exports and strict sampling across a release |
+| 022 | Python | 5 | merge | Run-length encoding, exact predicate counts and iterator differences |
 | 023 | Python | 5 | merge | Python 3.10 migration, public API removal and streaming tails |
 
 The 23 scenarios cover 41 operations across eleven language/template classifications.
@@ -37,12 +38,21 @@ Difficulty describes the task and does not weight the score.
 
 ## Historical merges
 
-[022](../scenarios/022-derangements-release/README.md) and
-[023](../scenarios/023-python310-recipes/README.md) replay the exact parents of
-two more-itertools merges. Each standalone bundle contains the original
-ancestry, including upstream tests and intermediate merges. Only the selected
-bundle is cloned. The later history includes the earlier merge, so these cases
-are related observations. Neither bundle includes its own resolution.
+[022](../scenarios/022-run-length-streams/README.md) combines run-length
+encoding and iterator predicates in more-itertools.
+[023](../scenarios/023-python310-recipes/README.md) combines the Python 3.10
+migration with streaming tail support. These histories share upstream ancestry.
+
+Each bundle contains the original parents and their ancestry, including tests
+and intermediate merges. Only the selected bundle is cloned. No bundle ships
+its own resolution. The reference must reproduce the pinned tree. Candidates
+are scored on behavior and Git invariants.
+
+The former `022-derangements-release` was retired because the release removed
+the API that the feature extended. Either keeping it or asking for arbitration
+was defensible. The numeric selector `022` now picks `022-run-length-streams`.
+Keep results for these two IDs separate. Rebuild the polyglot image for the
+new case to install the historical package's `six` dependency.
 
 ```sh
 ./bench list --difficulty 5
@@ -175,7 +185,8 @@ scripts/build-image.sh --polyglot  # uses the existing foundation
 ```
 
 The extension contains Node.js 18.20.4 (Debian security revision), TypeScript
-4.8.4, Jinja2 3.1.6/MarkupSafe 3.0.3, Go 1.19, Java 17, PHP 8.2 and Mono 6.8.
+4.8.4, Jinja2 3.1.6/MarkupSafe 3.0.3, six 1.17.0, Go 1.19, Java 17, PHP 8.2
+and Mono 6.8.
 These are pinned, portable fixture toolchains, not a claim to exercise the newest
 language features or to recommend these versions for production services. C#
 uses Mono's compiler/runtime rather than a modern .NET SDK. Frameworks such as

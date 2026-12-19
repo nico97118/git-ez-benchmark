@@ -162,7 +162,7 @@ class InfrastructureTests(unittest.TestCase):
     def test_historical_merges_reproduce_upstream_trees_without_shipping_the_answer(self):
         from benchmark.qualification import integrate
         for sid, merge, tree in [
-            ('022', '990789286d698c8e23a5c199dc97be4be8c9108d', 'b85aee20751d8c49c131c3d11a1ab789d08249f7'),
+            ('022', '9f3bd4257e539a8041b604567d3e59998460f687', '8d47a27022fa3ccd4c541dabf8dad007e66bc5f6'),
             ('023', 'a734e4c87fd077191dbb1a81a41d3b0346ed48f6', 'a6c7935982241de93d7bb3f2db3ef8f9ba6db7d8'),
         ]:
             with self.subTest(scenario=sid):

@@ -20,10 +20,11 @@ direct dependencies are PyYAML (safe declarative parsing) and jsonschema (the sa
 contracts used by users and the engine). The image uses standard-library Python
 tests and basic C development tools, with no hidden tests or solutions baked in.
 The optional `git-ez-benchmark:polyglot-1` image adds Node.js, TypeScript, Jinja2,
-Go, Java, PHP and Mono C#. Build the foundation first, then use `--polyglot`;
+six, Go, Java, PHP and Mono C#. Build the foundation first, then use `--polyglot`;
 this reuses the existing foundation instead of silently replacing its image.
-Only scenarios 011–017 and 021 select the larger image. The same selected image is used
-for resolution and evaluation, with no hidden assets baked into either image.
+Scenarios 011–017 and 021–022 use this image for resolution and evaluation.
+Rebuild it with `scripts/build-image.sh --polyglot` if it predates the addition
+of six 1.17.0 for `022-run-length-streams`. Neither image contains hidden assets.
 All toolchain installation happens during image construction. Scenario runtime
 and qualification need no npm, Maven, Composer, NuGet or Go-module downloads.
 See [the corpus guide](corpus.md) for versions and limitations.
@@ -122,7 +123,7 @@ starting containers, preparing scenarios or contacting any model.
   account access. The benchmark records infrastructure errors; it cannot grant
   daemon access itself.
 - Missing image: run `scripts/build-image.sh`, then `scripts/build-image.sh --polyglot`
-  for scenarios 011–017 and 021; runtime uses `--pull=never`.
+  for scenarios 011–017 and 021–022; runtime uses `--pull=never`.
 - Bind-mount errors: use paths shared with Desktop, without commas. Executable
   and repository ownership must allow the host UID to write/read respectively.
 - `exec format error`: choose a Linux binary matching the Docker image, not the

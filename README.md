@@ -34,7 +34,7 @@ network access. Qualification runs local checks without contacting a model.
 
 ```sh
 scripts/build-image.sh
-scripts/build-image.sh --polyglot  # scenarios 011–017 and 021
+scripts/build-image.sh --polyglot  # scenarios 011–017 and 021–022
 ./bench qualify --all
 ```
 
@@ -207,7 +207,8 @@ Audit token usage is reported with its coverage when available; missing values
 remain unavailable. Provider costs and exact HTTP request/retry counts are not
 measured. Inspect generated artifacts before sharing them.
 
-[GPL-3.0-only](LICENSE). Historical bundles and reference patches retain
-[the upstream MIT license](scenarios/022-derangements-release/LICENSE). Python dependencies and container toolchains retain their
-upstream licenses. This repository benchmarks git-ez as an external executable;
-it does not include the executable or a model client.
+[GPL-3.0-only](LICENSE). Historical bundles and reference patches retain the
+[more-itertools MIT license](scenarios/022-run-length-streams/LICENSE).
+Python dependencies and container toolchains retain their upstream licenses.
+This repository benchmarks git-ez as an external executable. It includes
+neither the executable nor a model client.
