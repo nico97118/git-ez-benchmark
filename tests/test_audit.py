@@ -306,6 +306,26 @@ class MetricTests(unittest.TestCase):
         self.assertEqual(metrics.failure_origin(resolution(s, code=2)), 'unknown')
         self.assertTrue(audit.consistency(observed(), {'exit_code': 0}, {'unfinished': ['rebase-merge']}, {'type': 'rebase'}))
 
+    def test_budget_attribution_requires_consistent_evidence(self):
+        summary = example('resolution-failure')
+        summary['outcome']['failure'].update(category='unknown', code='unknown')
+        summary['llm']['failed_model_calls'] = 1
+        limits = {'agent': {'agentMaxTurns': 1}}
+        result = resolution(summary, code=1)
+        self.assertEqual(metrics.failure_origin(result, limits), 'probable_model_budget_exhaustion')
+        self.assertEqual(metrics.failure_origin(result), 'unknown')
+        self.assertEqual(metrics.failure_origin(result, {'agent': {'agentMaxTurns': 2}}), 'unknown')
+        self.assertEqual(metrics.failure_origin(result | {'timeout': True}, limits), 'unknown')
+        for group, key, value in [('resolution', 'attempts', 2), ('llm', 'generation_calls', 2),
+                                  ('llm', 'failed_model_calls', 0), ('llm', 'model_calls', 3)]:
+            changed = copy.deepcopy(result)
+            changed['audit']['summary'][group][key] = value
+            self.assertEqual(metrics.failure_origin(changed, limits), 'unknown')
+        summary['outcome']['failure'].update(category='provider', code='rate_limit')
+        self.assertEqual(metrics.failure_origin(resolution(summary, code=1), limits), 'provider')
+        summary['outcome']['failure'].update(category='budget', code='tool_limit')
+        self.assertEqual(metrics.failure_origin(resolution(summary, code=1)), 'budget_exhausted')
+
     def test_aggregate_complete_only_and_failed_resources(self):
         records = [{'status': 'SUCCESS', 'resolution': resolution()},
                    {'status': 'PROVIDER_ERROR', 'resolution': resolution(example('partial-usage'), code=1)},

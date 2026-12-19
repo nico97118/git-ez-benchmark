@@ -121,8 +121,15 @@ process, a validated summary with consistent exit/operation evidence refines the
 origin: provider, resolution, Git, configuration, validation, interruption,
 internal or unknown. Existing primary categories are reused: provider ->
 PROVIDER_ERROR, configuration/internal -> INFRASTRUCTURE_ERROR, other failed
-invocations -> RESOLUTION_FAILED with separate structured origin counts. Unknown
-remains unknown; stderr text is never matched. Internal audit status/outcome is
+invocations -> RESOLUTION_FAILED with separate structured origin counts. An explicit
+`budget` failure category yields `budget_exhausted`. For an otherwise unknown
+failure, `probable_model_budget_exhaustion` identifies the pattern observed with
+git-ez v0.3.1. A single unsuccessful attempt and generation reported exactly
+one failed model call and one call beyond the configured `agentMaxTurns`.
+The rejected request counts in the summary. Reaching the limit alone is
+insufficient. Multiple attempts, missing limits and other unknowns remain
+unclassified. No stderr or private session data is used. Reevaluation applies
+the same rules with the original limits, leaving the original report intact. Internal audit status/outcome is
 preserved separately from the process and independent Git/functional evaluation.
 
 A failed proposal check can lead to an incremental correction. A run with

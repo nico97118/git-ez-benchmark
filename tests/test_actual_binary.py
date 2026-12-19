@@ -76,6 +76,13 @@ class ActualBinaryQualification(unittest.TestCase):
         check = ['python3', '-c', 'import sys; assert sys.argv[1:] == ["space $HOME ;"]', 'space $HOME ;']
         self.execute_case('002', 'merge', success_steps(), 'SUCCESS', 'valid', verify, check=check)
 
+    def test_model_request_budget(self):
+        def verify(record, requests):
+            self.assertEqual(len(requests), 2)
+            self.assertEqual(record['resolution']['failure_origin'], 'probable_model_budget_exhaustion')
+        self.execute_case('002', 'merge', [read_file(), read_file()], 'RESOLUTION_FAILED',
+                          'valid', verify, settings={'agentMaxTurns': 2})
+
     def test_check_retry_repairs_the_previous_proposal(self):
         # The second edit only applies to the first proposal, never to the conflict markers.
         steps = [read_file(), write_file('def greeting(name)\n    return "Hi " + name.strip()\n'), finish(),

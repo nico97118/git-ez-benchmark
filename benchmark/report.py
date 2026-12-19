@@ -66,7 +66,9 @@ def finish(row, record):
     evaluable = (functional and record['status'] != 'INFRASTRUCTURE_ERROR' and not evaluation.get('error')
                  and all(c['status'] == 'PASS' for c in git)
                  and all(c['status'] in ('PASS', 'FAIL') for c in functional))
-    origin = resolution.get('failure_origin') if record['status'] == 'RESOLUTION_FAILED' else None
+    origin = None
+    if record['status'] == 'RESOLUTION_FAILED' and resolution.get('exit_code'):
+        origin = metrics.failure_origin(resolution, row.get('limits'))
     row.update(state='completed', status=record['status'], observed=observed,
                reason=record.get('semantic_outcome') or origin or record['status'],
                functional=all(c['status'] == 'PASS' for c in functional) if evaluable else None,

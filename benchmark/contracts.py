@@ -7,7 +7,7 @@ Scenario/test bytes, schemas, images and limits are additionally fingerprinted.
 from pathlib import Path
 from .common import digest, fingerprint
 
-EXECUTION_VERSION = 4
+EXECUTION_VERSION = 5
 EVALUATION_VERSION = 3
 
 

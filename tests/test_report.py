@@ -42,6 +42,17 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn('private note', self.path.read_text())
         self.assertNotIn('/private/binary', self.path.read_text())
 
+    def test_saved_unknown_failure_is_refined_using_original_limits(self):
+        summary = example('resolution-failure')
+        summary['outcome']['failure'].update(category='unknown', code='unknown')
+        summary['llm']['failed_model_calls'] = 1
+        saved = resolution(summary, code=1, failure_origin='unknown')
+        row = {'limits': {'agent': {'agentMaxTurns': 1}}}
+        finish(row, {'status': 'RESOLUTION_FAILED', 'resolution': saved})
+        self.assertEqual(row['reason'], 'probable_model_budget_exhaustion')
+        self.assertEqual(row['status'], 'RESOLUTION_FAILED')
+        self.assertEqual(saved['failure_origin'], 'unknown')
+
     def test_technical_verdict_takes_precedence_over_audit_origin(self):
         doc = new_report('demo', expand(ROOT, {}, PROFILE, filters={'ids': ['001']}))
         for row, status in zip(doc['cases'], ['TIMEOUT', 'INFRASTRUCTURE_ERROR'], strict=True):

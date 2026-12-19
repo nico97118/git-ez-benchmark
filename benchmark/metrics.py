@@ -32,21 +32,39 @@ def metric(status='unavailable', value=None, **extra):
     return {'status': status, 'value': value, **extra}
 
 
-def failure_origin(resolution):
+def _likely_turn_limit(summary, limits):
+    # The summary counts the rejected request. The turn limit applies per
+    # attempt, while audit counters cover the whole operation.
+    turns = (limits or {}).get('agent', {}).get('agentMaxTurns')
+    llm = summary['llm']
+    return (type(turns) is int and turns > 0
+            and summary['resolution']['attempts'] == llm['generation_calls'] == 1
+            and llm['model_calls'] == turns + 1 and llm['failed_model_calls'] == 1)
+
+
+def failure_origin(resolution, limits=None):
     if resolution.get('exit_code') == 0:
         return None
     audit = resolution.get('audit') or {}
-    if audit.get('state') == 'valid' and not consistency(audit, resolution) and not audit.get('consistency_diagnostics'):
-        outcome = audit['summary']['outcome']
-        failure = outcome['failure']
-        if (failure and outcome['status'] == 'arbitration_required'
-                and failure['category'] == 'arbitration' and outcome['exit_code'] == 1
-                and not outcome['integration_completed']):
-            return 'arbitration'
-        if failure and outcome['status'] in {'failed', 'interrupted'}:
-            category = failure['category']
-            if category in {'provider', 'resolution', 'git', 'configuration', 'validation', 'interruption', 'internal', 'unknown'}:
-                return category
+    if audit.get('state') != 'valid' or consistency(audit, resolution) or audit.get('consistency_diagnostics'):
+        return 'unknown'
+    summary = audit['summary']
+    outcome = summary['outcome']
+    failure = outcome['failure']
+    if not failure:
+        return 'unknown'
+    category = failure['category']
+    if (outcome['status'] == 'arbitration_required' and category == 'arbitration'
+            and outcome['exit_code'] == 1 and not outcome['integration_completed']):
+        return 'arbitration'
+    if outcome['status'] == 'failed' and not outcome['integration_completed']:
+        if category == 'budget':
+            return 'budget_exhausted'
+        if category == failure['code'] == 'unknown' and _likely_turn_limit(summary, limits):
+            return 'probable_model_budget_exhaustion'
+    if outcome['status'] in {'failed', 'interrupted'} and category in {
+            'provider', 'resolution', 'git', 'configuration', 'validation', 'interruption', 'internal'}:
+        return category
     return 'unknown'
 
 

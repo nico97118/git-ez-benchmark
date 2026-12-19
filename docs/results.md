@@ -117,8 +117,11 @@ INFRASTRUCTURE_ERROR. A broken evaluator is EVALUATION_ERROR when resolution
 otherwise succeeded. Partial evaluation is retained for all statuses.
 PROVIDER_ERROR uses validated public audit attribution when consistent with the
 external process. The structured origin also distinguishes native Git, validation,
-configuration, interruption and internal failures. Generic failures remain
-unknown; there is no stderr keyword classifier. Missing/invalid audit evidence
+configuration, interruption and internal failures. Under RESOLUTION_FAILED,
+`budget_exhausted` indicates an explicit budget failure and
+`probable_model_budget_exhaustion` indicates a failed call beyond the configured
+turn limit for a single attempt. Other generic failures remain unknown.
+There is no stderr keyword classifier. Missing/invalid audit evidence
 does not invalidate functional success. See [audit observability](audit-observability.md).
 
 The summary groups successes by expected behavior and retains all planned cases

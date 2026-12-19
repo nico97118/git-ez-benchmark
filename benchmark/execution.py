@@ -247,7 +247,7 @@ def run(root, directory, data, op, profile, *, campaign, output, reference):
                     resolution['audit'] = observed
                     from .metrics import failure_origin
                     try:
-                        resolution['failure_origin'] = failure_origin(resolution)
+                        resolution['failure_origin'] = failure_origin(resolution, reference['limits'])
                     except Exception:
                         resolution['audit'] = observation('collection_error', 'Audit metric normalization failed')
                         resolution['failure_origin'] = 'unknown' if resolution['exit_code'] else None

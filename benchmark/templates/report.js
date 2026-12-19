@@ -41,6 +41,8 @@ function filter(parent, title, values, update, display = String) {
 }
 const label = op => op.scenario+' / '+op.operation
 const titles = {
+  probable_model_budget_exhaustion:'Model call budget likely exhausted',
+  budget_exhausted:'Agent budget exhausted',
   true_resolution:'Conflict resolved', true_abstention:'Correct abstention', SUCCESS:'Clean integration',
   false_abstention:'Unnecessary abstention', unsafe_resolution:'Unsafe resolution',
   FUNCTIONAL_FAILURE:'Functional failure', RESOLUTION_FAILED:'Resolution failed'
