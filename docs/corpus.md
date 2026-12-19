@@ -1,10 +1,10 @@
 # Scenario corpus
 
 The corpus mixes small baseline exercises with production-inspired synthetic
-maintenance histories and two historical merges from two projects.
+maintenance histories and three historical merges from three projects.
 After building the images, qualification needs no downloads, models,
 API credentials or package installation.
-Scenarios 011–017 and 021–023 use a separately built toolchain image.
+Scenarios 011–017 and 021–024 use a separately built toolchain image.
 Use the Go implementation of git-ez for actual model runs.
 
 | ID | Language | Level | Operations | Main challenge |
@@ -32,8 +32,9 @@ Use the Go implementation of git-ez for actual model runs.
 | 021 | JavaScript | 3 | merge, rebase | Custom query separators and percent decoding |
 | 022 | Python | 5 | merge | Run-length encoding, exact predicate counts and iterator differences |
 | 023 | Go | 5 | merge | Top-level nil documents, v2 custom YAML marshaling and error propagation |
+| 024 | JavaScript | 5 | merge | Commander.js root dispatch, async subcommands and help |
 
-The 23 scenarios cover 41 operations across eleven language/template classifications.
+The 24 scenarios cover 42 operations across eleven language/template classifications.
 Difficulty describes the task and does not weight the score.
 
 ## Historical merges
@@ -42,7 +43,8 @@ Difficulty describes the task and does not weight the score.
 encoding and iterator predicates in more-itertools.
 [023](../scenarios/023-yaml-marshaler/README.md) ports a go-yaml nil document
 fix and its regression test across the v1 to v2 marshaler migration.
-
+[024](../scenarios/024-commander-async/README.md) combines Commander.js action
+dispatch and asynchronous parsing.
 Each bundle contains the original parents and their ancestry, including tests
 and intermediate merges. Only the selected bundle is cloned. No bundle ships
 its own resolution. The reference must reproduce the pinned tree. Candidates
@@ -64,7 +66,7 @@ automatic block selections passed its behavior checks. The numeric selector
 ```
 
 The example YAML limits difficulty to levels 1–4. Omit it for this selection.
-Both historical cases are merge-only. Rebasing would replay a different
+All three historical cases are merge-only. Rebasing would replay a different
 sequence and require separate references.
 
 ## Reductions of historical conflicts

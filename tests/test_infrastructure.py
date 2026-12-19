@@ -164,6 +164,7 @@ class InfrastructureTests(unittest.TestCase):
         for sid, merge, tree in [
             ('022', '9f3bd4257e539a8041b604567d3e59998460f687', '8d47a27022fa3ccd4c541dabf8dad007e66bc5f6'),
             ('023', 'b6b591a3c0ec0452719f4d4555a3e084fd9f12fb', '3a324939e78e7ed5e6a6ea8eacd5d17938452265'),
+            ('024', '491b2e48ad9f0aaec665199377401adb2116bfd9', '6afe9cb7d4dfe1652011d399f75dbe1d0422c438'),
         ]:
             with self.subTest(scenario=sid):
                 directory, data = scenario(ROOT, sid)
