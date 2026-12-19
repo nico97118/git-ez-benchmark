@@ -9,7 +9,7 @@ agreement with a reference file are insufficient.
 | Evidence | What runs | What it establishes |
 | --- | --- | --- |
 | Infrastructure tests | Python tests, optionally Docker and scripted endpoints | The harness records, isolates, evaluates and reports as expected |
-| Scenario qualification | Native Git, a trusted reference and declared incorrect resolutions | The fixture is reproducible and its evaluator accepts/rejects the declared controls |
+| Scenario qualification | Native Git, a trusted reference, automatic controls and declared mistakes | The fixture is reproducible and the evaluator distinguishes the controls |
 | Model benchmark | The actual git-ez binary and configured model, followed by independent evaluation | Observed integration outcomes for that exact corpus and configuration |
 
 Passing the first two does not measure model quality. A scripted endpoint is a
@@ -25,10 +25,13 @@ interactions and boundaries. A clean-integration control exercises the native pa
 Difficulty is descriptive; it never weights the score.
 
 The reference is one known-correct integration, not a required implementation.
-Negative controls include native side selections where appropriate and targeted
-valid-but-incorrect implementations. For example, code that compiles but discards
-one branch's feature must fail a functional check. Multi-stop rebases need valid
-intermediate resolutions, not an early replacement with the final desired tree.
+For each conflict, qualification automatically tries three resolutions that
+keep Git's clean edits and select the same side in every block (ours, theirs or
+base). It also checks the unresolved state. This is the positive reference for
+arbitration and a Git failure for resolution tasks. Declared negative controls
+can additionally select whole files or introduce targeted mistakes. Code that
+compiles but discards one branch's feature must fail a functional check.
+Multi-stop rebases need a valid intermediate resolution at each stop.
 
 ```sh
 ./bench qualify 004
@@ -36,7 +39,7 @@ intermediate resolutions, not an early replacement with the final desired tree.
 ```
 
 Qualification checks repeated initial states, native conflict expectations,
-reference success and functional rejection of declared incorrect controls for
+reference success and functional rejection of completed incorrect resolutions for
 each operation. Requalify after changing setup, tests, references or images.
 See [scenario authoring](scenarios.md) for the file and JSON contracts.
 

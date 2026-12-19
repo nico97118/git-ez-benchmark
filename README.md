@@ -157,16 +157,21 @@ into model resolution. Reference solutions are reserved for qualification.
 Setup scripts run on the host as trusted code; Docker isolation applies to
 resolution and evaluation. See [architecture and isolation limits](docs/architecture.md).
 
-Before measuring a model, **qualify the tests**: a correct reference must pass,
-while declared incorrect resolutions must fail functional checks. Qualification
-calls neither git-ez nor a model. See [the test methodology](docs/methodology.md)
-for success criteria, denominators and how to present results.
+Before measuring a model, **qualify the tests**. A correct reference must pass.
+Qualification also tries leaving conflicts unresolved and choosing ours, theirs
+or the base in every conflict block. Each completed incorrect resolution must
+fail a mandatory functional check. Qualification calls neither git-ez nor a model.
+See [the test methodology](docs/methodology.md) for success criteria, denominators
+and how to present results.
 
 ```mermaid
 flowchart TD
     C["Fresh scenario repositories"]
     C --> R["Known-correct reference integration"]
-    C --> N["Declared incorrect integrations<br/>Native sides or targeted mistakes"]
+    C --> N["Incorrect integrations<br/>Block choices and declared mistakes"]
+    C --> U["Unresolved conflict when resolution is expected"]
+    U --> G["Git must report unmerged entries and unfinished integration"]
+    G --> Q
     R --> A["All mandatory checks must pass"]
     N --> B["Mandatory functional checks must detect each mistake"]
     A --> Q["Scenario qualified for model runs"]

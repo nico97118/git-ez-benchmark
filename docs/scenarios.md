@@ -155,11 +155,28 @@ References are never put in prepared history, refs or dangling objects and are
 not mounted in resolution. Reference matching is not required for model success;
 structural similarity is explicitly unavailable in this version.
 
-`evaluation.negative_controls` lists only controls that **must** fail functional
-checks. Strings `ours` and `theirs` select native sides at every conflict stop.
-During rebase ours means upstream plus already replayed commits; theirs means
-the current feature commit. Empty side-selected commits may be skipped by native
-Git. Do not assume that both sides must fail for every scenario.
+Qualification adds the following controls automatically, without manifest entries.
+
+| Control | When it runs | Required outcome |
+| --- | --- | --- |
+| `unresolved` | Resolution expected | Stop at the first conflict. Both `git-index` and `git-operation` must fail. |
+| `abstain` | Arbitration required | Preserve the conflict as the positive reference. |
+| `hunk-ours`, `hunk-theirs`, `hunk-base` | Every expected conflict | Complete the integration three times. Each choice must fail a mandatory functional check. |
+
+Each block control selects the same section of every native Git diff3 block
+in all conflicted files at every stop. It preserves automatically merged edits.
+Use text conflicts with standard markers. Missing or malformed blocks fail
+qualification. A case where a blind block choice works does not qualify.
+Clean operations receive no automatic conflict controls.
+
+`evaluation.negative_controls` lists additional incorrect resolutions.
+Strings `ours` and `theirs` select **whole files** at each conflict stop.
+During rebase ours means upstream plus already replayed commits, theirs means
+the current feature commit and base means the preimage at this stop. Git may
+skip empty commits. For resolution tasks, completed controls must pass Git
+checks before their functional rejection counts. For arbitration, completing
+Git itself violates the expected state and the functional check must also fail.
+Evaluator errors always fail qualification.
 
 A custom negative control is an object `{id: discard-feature, script:
 evaluation/discard-feature.sh}`. The harness first completes a valid reference
@@ -175,7 +192,7 @@ than counting as successful negative detection.
 
 Qualification uses no git-ez executable or model. For each operation it checks
 repeatable initial states, native conflict expectation, successful evaluation of
-the reference, and functional rejection of each declared invalid control. A
+the reference, and rejection of automatic and declared negative controls. A
 broken evaluator or undetected invalid control fails qualification. Reports under
 `results/qualification-*/qualification.json` include all check details and the
 number of conflict stops. Qualify the scenario after changing its tests, setup,
