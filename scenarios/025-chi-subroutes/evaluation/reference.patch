@@ -1,0 +1,99 @@
+diff --git a/middleware/strip.go b/middleware/strip.go
+index 607d75d..cff4d7a 100644
+--- a/middleware/strip.go
++++ b/middleware/strip.go
+@@ -11,9 +11,14 @@ import (
+ // matches, then it will serve the handler.
+ func StripSlashes(next http.Handler) http.Handler {
+ 	fn := func(w http.ResponseWriter, r *http.Request) {
+-		path := r.URL.Path
++		var path string
++		rctx := chi.RouteContext(r.Context())
++		if rctx.RoutePath != "" {
++			path = rctx.RoutePath
++		} else {
++			path = r.URL.Path
++		}
+ 		if len(path) > 1 && path[len(path)-1] == '/' {
+-			rctx := chi.RouteContext(r.Context())
+ 			rctx.RoutePath = path[:len(path)-1]
+ 		}
+ 		next.ServeHTTP(w, r)
+@@ -25,7 +30,13 @@ func StripSlashes(next http.Handler) http.Handler {
+ // slash and redirect to the same path, less the trailing slash.
+ func RedirectSlashes(next http.Handler) http.Handler {
+ 	fn := func(w http.ResponseWriter, r *http.Request) {
+-		path := r.URL.Path
++		var path string
++		rctx := chi.RouteContext(r.Context())
++		if rctx.RoutePath != "" {
++			path = rctx.RoutePath
++		} else {
++			path = r.URL.Path
++		}
+ 		if len(path) > 1 && path[len(path)-1] == '/' {
+ 			path = path[:len(path)-1]
+ 			http.Redirect(w, r, path, 301)
+diff --git a/middleware/strip_test.go b/middleware/strip_test.go
+index 890e8ff..9619d68 100644
+--- a/middleware/strip_test.go
++++ b/middleware/strip_test.go
+@@ -51,6 +51,43 @@ func TestStripSlashes(t *testing.T) {
+ 	}
+ }
+
++func TestStripSlashesInRoute(t *testing.T) {
++	r := chi.NewRouter()
++
++	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
++		w.WriteHeader(404)
++		w.Write([]byte("nothing here"))
++	})
++
++	r.Get("/hi", func(w http.ResponseWriter, r *http.Request) {
++		w.Write([]byte("hi"))
++	})
++
++	r.Group("/accounts/:accountID", func(r chi.Router) {
++		r.Use(StripSlashes)
++		r.Get("/query", func(w http.ResponseWriter, r *http.Request) {
++			accountID := chi.URLParam(r, "accountID")
++			w.Write([]byte(accountID))
++		})
++	})
++
++	ts := httptest.NewServer(r)
++	defer ts.Close()
++
++	if _, resp := testRequest(t, ts, "GET", "/hi", nil); resp != "hi" {
++		t.Fatalf(resp)
++	}
++	if _, resp := testRequest(t, ts, "GET", "/hi/", nil); resp != "nothing here" {
++		t.Fatalf(resp)
++	}
++	if _, resp := testRequest(t, ts, "GET", "/accounts/admin/query", nil); resp != "admin" {
++		t.Fatalf(resp)
++	}
++	if _, resp := testRequest(t, ts, "GET", "/accounts/admin/query/", nil); resp != "admin" {
++		t.Fatalf(resp)
++	}
++}
++
+ func TestRedirectSlashes(t *testing.T) {
+ 	r := chi.NewRouter()
+
+diff --git a/mux.go b/mux.go
+index 32a4402..60c8a55 100644
+--- a/mux.go
++++ b/mux.go
+@@ -267,6 +267,10 @@ func (mx *Mux) Mount(path string, handler http.Handler) {
+ // Mux interoperable with the standard library. It uses a sync.Pool to get and
+ // reuse routing contexts for each request.
+ func (mx *Mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
++	// Ensure the mux has some routes defined on the mux
++	if mx.handler == nil {
++		panic("chi: attempting to route to a mux with no handlers.")
++	}
+
+ 	//ctx := mx.pool.Get().(*Context)
+ 	//r = r.WithContext(ctx)

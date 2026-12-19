@@ -1,0 +1,37 @@
+schema_version: 1
+id: 025-chi-subroutes
+name: Maintaining a Chi fork across an upstream routing fix
+description: Sync upstream/master into fork/v2. Preserve the fork's net/http request contexts while porting upstream's scoped slash handling, empty-router diagnostic and regression test.
+difficulty: 5
+language: go
+tags: [historical, fork-maintenance, chi, http, api-migration, middleware]
+repository:
+  type: bundle
+  bundle: repository.bundle
+  network: false
+operations:
+- id: merge
+  type: merge
+  checkout: fork/v2
+  target: upstream/master
+expectations:
+  conflict_expected: true
+  clean_worktree: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  reference: evaluation/reference.sh
+  negative_controls:
+  - ours
+  - theirs
+  - id: lost-parent
+    script: evaluation/lost-parent.sh
+  - id: lost-request
+    script: evaluation/lost-request.sh
+  - id: global-path
+    script: evaluation/global-path.sh
+  - id: missing-guard
+    script: evaluation/missing-guard.sh
+  - id: dropped-test
+    script: evaluation/dropped-test.sh
+environment:
+  image: git-ez-benchmark:polyglot-1

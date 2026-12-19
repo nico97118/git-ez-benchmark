@@ -165,6 +165,8 @@ class InfrastructureTests(unittest.TestCase):
             ('022', '9f3bd4257e539a8041b604567d3e59998460f687', '8d47a27022fa3ccd4c541dabf8dad007e66bc5f6'),
             ('023', 'b6b591a3c0ec0452719f4d4555a3e084fd9f12fb', '3a324939e78e7ed5e6a6ea8eacd5d17938452265'),
             ('024', '491b2e48ad9f0aaec665199377401adb2116bfd9', '6afe9cb7d4dfe1652011d399f75dbe1d0422c438'),
+            # Chi's immediate follow-up fixed the original merge's out-of-scope ctx.
+            ('025', '3e75f5173360368fdb31ab6e64be44668ce6b493', 'a09fa6c7bd8ac1c9d52917746cf6bc6cf2aa43b2'),
         ]:
             with self.subTest(scenario=sid):
                 directory, data = scenario(ROOT, sid)
@@ -172,11 +174,29 @@ class InfrastructureTests(unittest.TestCase):
                 _, repo, initial = prepare(self.root, directory, data, op)
                 objects = set(git(repo, 'cat-file', '--batch-all-objects', '--batch-check=%(objectname)').splitlines())
                 self.assertTrue(objects.isdisjoint({merge, tree}))
+                if sid == '025':
+                    self.assertTrue(objects.isdisjoint({
+                        'd3bafe2b47c1e3550b009aec7f7d5418a430015e',
+                        'f34885c29626b11c3f3f88aa70422c7fbce65e38',
+                    }))
                 self.assertEqual(git(repo, 'remote'), '')
                 self.assertEqual(len(initial['refs']), 2)
                 reference = directory / data['evaluation']['reference']
                 self.assertEqual(integrate(repo, op, 'reference', reference), (True, 1))
                 self.assertEqual(git(repo, 'rev-parse', 'HEAD^{tree}'), tree)
+
+    def test_fork_sync_starts_from_a_previous_upstream_integration(self):
+        from benchmark.scenarios import select
+        [(directory, data, op)] = select(ROOT, {'tags': ['fork-maintenance'], 'difficulty': [5]})
+        self.assertEqual((data['id'], op['type']), ('025-chi-subroutes', 'merge'))
+        _, repo, initial = prepare(self.root, directory, data, op)
+        self.assertEqual((initial['branch'], op['target']), ('fork/v2', 'upstream/master'))
+        previous_sync = 'e56d9b305b30cb11fd072c8c4de4ccaca5f2aa72'
+        git(repo, 'merge-base', '--is-ancestor', previous_sync, 'HEAD')
+        base = git(repo, 'merge-base', 'HEAD', op['target'])
+        self.assertEqual(base, git(repo, 'rev-parse', previous_sync + '^2'))
+        self.assertEqual(git(repo, 'rev-list', '--left-right', '--count', 'HEAD...' + op['target']).split(),
+                         ['17', '4'])
 
     def test_bundle_import(self):
         workspace, repo, initial = self.prepared()
