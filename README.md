@@ -4,7 +4,7 @@ A functional benchmark for the [Go implementation of git-ez](https://github.com/
 It measures whether native Git merges and rebases preserve the behavior intended
 by both branches, using independent tests rather than LLM grading or a source-code match.
 
-The corpus contains **23 self-contained scenarios, 41 merge/rebase cases,
+The corpus contains **24 self-contained scenarios, 42 merge/rebase cases,
 and 11 language/template classifications**. It covers clean integrations, overlapping
 edits, renames, API migrations, successive rebase conflicts and decisions requiring human arbitration. This is a small
 experimental test bench for git-ez, not a general model leaderboard.
@@ -34,7 +34,7 @@ network access. Qualification runs local checks without contacting a model.
 
 ```sh
 scripts/build-image.sh
-scripts/build-image.sh --polyglot  # scenarios 011–017 and 021–023
+scripts/build-image.sh --polyglot  # scenarios 011–017 and 021–024
 ./bench qualify --all
 ```
 
@@ -69,7 +69,7 @@ selection and profile syntax. It does not test connectivity or the binary.
 For a larger experiment, replace `--tag human-arbitration` in both previews
 and both launches with `--campaign campaigns/example.yaml`. That selects
 39 operations at levels 1–4 with two repetitions each, **78 executions per
-profile**. Use `--difficulty 5` alone for the two historical merges.
+profile**. Use `--difficulty 5` alone for the three historical merges.
 [CLI filters narrow the YAML selection](docs/scenarios.md#selecting-operations).
 
 ### 4. Launch once per profile and save the IDs
@@ -197,7 +197,7 @@ usage metrics.
 
 ## Limits and license
 
-The 21 synthetic scenarios and two historical merges cover a small,
+The 21 synthetic scenarios and three historical merges cover a small,
 nonrepresentative sample. Public fixtures may appear in training data.
 Model services and image rebuilds can change; record exact execution identities.
 Docker provides practical isolation, not protection against every hostile program.
@@ -207,8 +207,9 @@ Audit token usage is reported with its coverage when available; missing values
 remain unavailable. Provider costs and exact HTTP request/retry counts are not
 measured. Inspect generated artifacts before sharing them.
 
-[GPL-3.0-only](LICENSE). Historical bundles and reference patches retain the
-[more-itertools MIT license](scenarios/022-run-length-streams/LICENSE).
+[GPL-3.0-only](LICENSE). Historical bundles and reference patches retain the MIT
+licenses of [more-itertools](scenarios/022-run-length-streams/LICENSE) and
+[Commander.js](scenarios/024-commander-async/LICENSE).
 The go-yaml scenario retains the upstream [LGPLv3 license with linking
 exception](scenarios/023-yaml-marshaler/LICENSE) and
 [libyaml notice](scenarios/023-yaml-marshaler/LICENSE.libyaml).

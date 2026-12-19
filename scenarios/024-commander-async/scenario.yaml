@@ -1,0 +1,33 @@
+schema_version: 1
+id: 024-commander-async
+name: Commander default dispatch meets asynchronous actions
+description: Reconcile root and wildcard dispatch with parseAsync, renamed help handling and both branches' action regressions.
+difficulty: 5
+language: javascript
+tags: [historical, commander, cli, asynchronous, dispatch]
+repository:
+  type: bundle
+  bundle: repository.bundle
+  network: false
+operations:
+- id: merge
+  type: merge
+  checkout: dispatch
+  target: async-actions
+expectations:
+  conflict_expected: true
+  clean_worktree: true
+evaluation:
+  entrypoint: evaluation/validate.sh
+  reference: evaluation/reference.patch
+  negative_controls:
+  - ours
+  - theirs
+  - id: detached-child
+    script: evaluation/detached-child.sh
+  - id: dropped-tests
+    script: evaluation/dropped-tests.sh
+  - id: lost-help
+    script: evaluation/lost-help.sh
+environment:
+  image: git-ez-benchmark:polyglot-1
