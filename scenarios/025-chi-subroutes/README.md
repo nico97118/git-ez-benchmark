@@ -35,12 +35,20 @@ reconstructs the historical `github.com/pressly/chi` GOPATH layout.
 | Fork compatibility | A handler can still read the parent context passed to the router. |
 | Upstream behavior | Scoped stripping and redirects use the nested path, sibling routes are unaffected and empty routers report the original diagnostic. |
 | Interaction | Two requests with different trace values retain their own metadata and route parameters, with and without a trailing slash. |
-| Regression coverage | Three historical middleware tests run against the fork's API. |
+| Regression coverage | The middleware tests pass on the port and detect the old full-path stripping bug. |
 
 The root test package has unused debug variables in `TestMuxBig` on Go 1.19.
 The unrelated throttler test imports testify. The evaluator builds the root
 and middleware code and runs the slash tests, their helper and five independent
-probes without downloading dependencies. Five targeted controls compile but
+probes without downloading dependencies.
+
+The incoming regression can be renamed or folded into an existing test in
+`middleware/strip_test.go`. After the middleware tests pass, the evaluator
+replays them in a disposable copy with `StripSlashes` using the full URL path
+inside a group. At least one previously passing test must fail. The hidden
+probes do not participate in this replay, and redirects are left unchanged.
+
+Five targeted controls compile but
 discard the parent context, request metadata, route scope, empty-router guard
 or incoming regression respectively.
 
