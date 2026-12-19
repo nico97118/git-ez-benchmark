@@ -400,6 +400,35 @@ assert not any(p.name == 'reference.sh' for p in Path('/repository').rglob('*'))
         self.assertEqual(result['exit_code'], 0, result['stderr'])
         self.assertFalse(result['timeout'])
 
+    @unittest.skipUnless(os.environ.get('BENCH_POLYGLOT_TESTS') == '1',
+                         'set BENCH_POLYGLOT_TESTS=1 after building the optional image')
+    def test_fork_sync_accepts_renamed_regression_but_rejects_empty_test(self):
+        from benchmark.evaluation import evaluate_copy
+        from benchmark.qualification import integrate, mandatory_success
+
+        directory, data = scenario(ROOT, '025')
+        op = operation(data, 'merge')
+        _, repo, initial = prepare(self.root, directory, data, op)
+        integrate(repo, op, 'reference', directory / data['evaluation']['reference'])
+        test_file = repo / 'middleware/strip_test.go'
+        original = test_file.read_text()
+        for name, expected in [('TestStripSlashesInGroup', True), ('TestNestedPath', True),
+                               ('TestStripSlashesInRoute', False)]:
+            with self.subTest(name=name):
+                content = original.replace('TestStripSlashesInRoute', name)
+                if not expected:
+                    content = re.sub(r'func TestStripSlashesInRoute.*?\n}',
+                                     'func TestStripSlashesInRoute(t *testing.T) {}', content, flags=re.S)
+                test_file.write_text(content)
+                git(repo, 'commit', '-am', 'Adapt the upstream regression')
+                with tempfile.TemporaryDirectory() as tmp:
+                    copy = shutil.copytree(repo, Path(tmp) / 'repository')
+                    result = evaluate_copy(self.root, copy, directory, data, op, initial)
+                self.assertNotIn('error', result, result)
+                self.assertEqual(mandatory_success(result), expected, result)
+                failed = [c['id'] for c in result['checks'] if c['status'] != 'PASS']
+                self.assertEqual(failed, [] if expected else ['scoped-strip-regression'])
+
     def run_scenario(self, sid='002', op='merge', **kwargs):
         from benchmark.campaign import execute
         catalog = self.root / 'scenarios'
