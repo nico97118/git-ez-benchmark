@@ -163,7 +163,7 @@ class InfrastructureTests(unittest.TestCase):
         from benchmark.qualification import integrate
         for sid, merge, tree in [
             ('022', '9f3bd4257e539a8041b604567d3e59998460f687', '8d47a27022fa3ccd4c541dabf8dad007e66bc5f6'),
-            ('023', 'a734e4c87fd077191dbb1a81a41d3b0346ed48f6', 'a6c7935982241de93d7bb3f2db3ef8f9ba6db7d8'),
+            ('023', 'b6b591a3c0ec0452719f4d4555a3e084fd9f12fb', '3a324939e78e7ed5e6a6ea8eacd5d17938452265'),
         ]:
             with self.subTest(scenario=sid):
                 directory, data = scenario(ROOT, sid)

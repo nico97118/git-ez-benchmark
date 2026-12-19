@@ -1,0 +1,2 @@
+# A unified diff prefixes unchanged empty and tab-indented lines with one space.
+scenarios/*/evaluation/reference.patch whitespace=-blank-at-eol,-space-before-tab

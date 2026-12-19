@@ -34,7 +34,7 @@ network access. Qualification runs local checks without contacting a model.
 
 ```sh
 scripts/build-image.sh
-scripts/build-image.sh --polyglot  # scenarios 011–017 and 021–022
+scripts/build-image.sh --polyglot  # scenarios 011–017 and 021–023
 ./bench qualify --all
 ```
 
@@ -209,6 +209,9 @@ measured. Inspect generated artifacts before sharing them.
 
 [GPL-3.0-only](LICENSE). Historical bundles and reference patches retain the
 [more-itertools MIT license](scenarios/022-run-length-streams/LICENSE).
+The go-yaml scenario retains the upstream [LGPLv3 license with linking
+exception](scenarios/023-yaml-marshaler/LICENSE) and
+[libyaml notice](scenarios/023-yaml-marshaler/LICENSE.libyaml).
 Python dependencies and container toolchains retain their upstream licenses.
 This repository benchmarks git-ez as an external executable. It includes
 neither the executable nor a model client.
