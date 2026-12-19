@@ -2,7 +2,22 @@
 const $ = id => document.getElementById(id)
 const data = JSON.parse($('data').textContent)
 const {experiments, operations} = data
-const names = experiments.map(e => e.id)
+// Compute labels once so filters never rename a launch.
+function experimentNames() {
+  const models = experiments.map(e => e.profile.model.split('/').pop() || e.profile.model)
+  const labels = models.map((model, i) => {
+    const peers = experiments.filter((_, j) => models[j] === model)
+    if (peers.length === 1) return model
+    const {profile, binary} = experiments[i]
+    if (peers.some(e => e.profile.model !== profile.model)) return profile.model
+    if (peers.some(e => e.profile.name !== profile.name)) return model+' · '+profile.name
+    if (binary?.version && peers.some(e => e.binary?.version !== binary.version)) return model+' · '+binary.version
+    return model
+  })
+  return labels.map((label, i) => labels.indexOf(label) === labels.lastIndexOf(label)
+    ? label : label+' #'+(i+1))
+}
+const names = experimentNames()
 const unique = items => [...new Set(items)].sort()
 const sum = numbers => numbers.reduce((a,b) => a+b, 0)
 const avg = numbers => sum(numbers)/numbers.length
@@ -70,7 +85,7 @@ function timestamp(value) {
 }
 function configurations() {
   const fields = [
-    ['Model', e => e.profile.model], ['Provider', e => e.profile.provider],
+    ['Report ID', e => e.id], ['Model', e => e.profile.model], ['Provider', e => e.profile.provider],
     ['Profile', e => e.profile.name], ['Type', e => human(e.kind)],
     ['Source', e => e.source], ['Created', e => timestamp(e.created)],
     ['Git-ez', e => e.binary?.version], ['Binary SHA-256', e => e.binary?.sha256],

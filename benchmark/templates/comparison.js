@@ -1,6 +1,7 @@
 const denominator = sample => sample.completed
 $('overview').textContent = names.length+' experiments · '+operations.length+' common operations · '+data.excluded.length+' excluded'
-add($('configs'),'p','Classification from '+data.classification+'. Reevaluations inherit resolution usage from their source. A changed digest does not identify which setting changed.')
+const classification = names[experiments.findIndex(e => e.id === data.classification)]
+add($('configs'),'p','Classification from '+classification+'. Reevaluations inherit resolution usage from their source. A changed digest does not identify which setting changed.')
 $('exclusions').hidden = false
 table($('excluded'),['Operation',...names],data.excluded.map(op => [label(op),...op.reasons]))
 const flags = filter('investigate','Finding',['divergent','convergent',...operations.flatMap(op=>op.flags)],matrix)
@@ -21,7 +22,6 @@ function aggregate(ops, index) {
   const behaviors = unique(ops.map(op => op.expected))
   return {
     name: names[index],
-    model: experiments[index].profile.model,
     success: rate(samples),
     completed: sum(samples.map(s => s.completed)),
     planned: sum(samples.map(s => s.planned)),
@@ -35,7 +35,7 @@ function results(ops, common) {
   const stats = names.map((_,i) => aggregate(ops, i))
   const behaviors = unique(ops.map(op => op.expected))
   table($('results'), ['Launch','Success','Coverage',...behaviors.map(human)],
-    stats.map(s => [s.name+'\n'+s.model, pct(s.success), s.completed+'/'+s.planned,
+    stats.map(s => [s.name, pct(s.success), s.completed+'/'+s.planned,
                     ...s.behaviors.map(pct)]))
   verdictChart(stats)
   consumption(stats,ops,common)

@@ -9,6 +9,10 @@ to inspect repetitions. The default destination is the current directory.
 Use `--output PATH` to change it and `--force` to replace an existing file.
 Source reports are protected. With `--json`, only JSON is written to stdout.
 
+Tables identify launches by model. Repeated names use the full model ID,
+profile, binary version or input position to distinguish them. Expand
+**Experiments and configuration differences** for the exact report IDs.
+
 Use at least two independent launches. Mix local IDs and portable report paths.
 
 ```sh

@@ -21,6 +21,7 @@ function snapshot() {
   const cells = selector => Array.from(document.querySelectorAll(selector), row =>
     Array.from(row.cells, cell => cell.textContent))
   return {
+    ids: cells('#configs tbody tr').find(row => row[0] === 'Report ID'),
     results: cells('#results .scroll:first-child tbody tr'),
     usage: cells('#usage tbody tr'),
     averages: cells('.averages tbody tr'),
@@ -112,6 +113,7 @@ class BrowserTests(unittest.TestCase):
         for i in range(2):
             plan = expand(ROOT, {'repetitions': 2+i}, PROFILE, filters={'ids': ['001','003','009']})
             doc = fixture(f'run-{i}', plan)
+            doc['profile']['model'] = 'example/shared-model'
             for j, row in enumerate(doc['cases']):
                 row['metrics']['wall_seconds'] = metric('complete', j+1)
                 if row['scenario'].startswith(('003','009')) and row['repetition'] == 1:
@@ -131,6 +133,7 @@ class BrowserTests(unittest.TestCase):
         render(result, paths, page, False)
         snapshots = self.probe(page, PROBE)
         initial = snapshots['initial']
+        self.assertEqual(initial['ids'], ['Report ID', 'run-0', 'run-1'])
         repetitions = snapshots['repetitions']
         self.assertEqual(len(repetitions), 5)
         self.assertIn('Audit · Missing', repetitions[0])
@@ -160,7 +163,7 @@ class BrowserTests(unittest.TestCase):
         for name in ('initial', 'filtered', 'investigated'):
             ops = result['operations'] if name == 'initial' else subset
             snapshot = snapshots[name]
-            for i, exp in enumerate(result['experiments']):
+            for i in range(len(result['experiments'])):
                 expected = summary(ops, i)
                 cells = snapshot['results'][i]
                 self.assertAlmostEqual(float(cells[1][:-1]), 100*expected['rate'], delta=.051)
@@ -172,7 +175,8 @@ class BrowserTests(unittest.TestCase):
                     self.assertEqual(line[1], f"{count} of {sum(o['common_success'] for o in ops)}")
                     if not count:
                         self.assertEqual(line[i+2], '—')
-                usage = {row[0]: row for row in snapshot['usage'] if row[1] == exp['id']}
+                self.assertEqual(cells[0], f"shared-model #{i+1}")
+                usage = {row[0]: row for row in snapshot['usage'] if row[1] == cells[0]}
                 self.assertEqual(usage.keys(), expected['usage'].keys())
                 for key, stats in expected['usage'].items():
                     row = usage[key]
